@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[node name="Infected" type="Sprite3D"]
+visible = false
+hframes = 4
+shaded = false
+cast_shadow = 0
