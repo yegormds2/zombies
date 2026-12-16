@@ -115,7 +115,7 @@ func beats():
 	return maxf(0.0,seconds)*bpm/60.0
 
 func soundtrack(mode,back_to,intermission=false,boss=false):
-	var paused = mode in ["pause","perks"] or (mode in ["guide","settings"] and back_to=="pause")
+	var paused = mode in ["pause","perks","encore"] or (mode in ["guide","settings"] and back_to=="pause")
 	target = 1.0 if mode=="play" or paused else 0.0
 	target_level = 0.38 if paused else 1.0
 	target_break = 1.0 if target==1.0 and intermission else 0.0

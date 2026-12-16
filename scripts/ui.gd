@@ -22,6 +22,7 @@ const MENUS = {
 	"main":["PLAY","HOW TO PLAY","SETTINGS","RECORDS","BENCHMARK","QUIT"],
 	"pause":["RESUME","SETTINGS","HOW TO PLAY","RESTART","MAIN MENU"],
 	"over":["RETRY","MAIN MENU"],
+	"encore":["KEEP PLAYING","BANK SCORE"],"cleared":["RETRY","MAIN MENU"],
 	"stats":["BACK"],"results":["BACK"],"guide":["BACK"]
 }
 var game
@@ -57,7 +58,7 @@ func bounds(i):
 			return Rect2(66,48+i*33,348,40 if i==game.perks.WIDOW else 30)
 		"main": return Rect2(22,119+19*i,154,16)
 		"pause": return Rect2(158,93+22*i,164,18)
-		"over": return Rect2(158,184+22*i,164,18)
+		"over","encore","cleared": return Rect2(158,184+22*i,164,18)
 		"settings": return Rect2(95,40+16*i,290,14)
 	return Rect2(158,220,164,18)
 
@@ -105,7 +106,8 @@ func activate(dir):
 		return
 	match MENUS[game.mode][index]:
 		"PLAY","RESTART","RETRY": game.start()
-		"RESUME": game.menu("play")
+		"RESUME","KEEP PLAYING": game.menu("play")
+		"BANK SCORE": game.finish_run()
 		"SETTINGS","RECORDS","HOW TO PLAY":
 			game.back_to = game.mode
 			game.menu({"SETTINGS":"settings","RECORDS":"stats","HOW TO PLAY":"guide"}[MENUS[game.mode][index]])
@@ -210,7 +212,7 @@ func menus():
 		box(0,22,480*game.bench.elapsed/9.5,2,ROSE)
 		return
 	else:
-		if mode not in ["pause","over"]:
+		if mode not in ["pause","over","encore","cleared"]:
 			draw_texture(DUSK,Vector2.ZERO)
 		box(0,0,480,270,Color("07031bc4"))
 		box(82,14,316,239,GLASS)
@@ -223,8 +225,12 @@ func menus():
 			"pause":
 				center(44,"PAUSED",ICE,2)
 				center(69,"WAVE %02d   /   %d KILLS" % [game.waves.wave,game.money.kills])
-			"over":
-				center(31,"SIGNAL LOST",ROSE,2)
+			"encore":
+				center(36,"DEAD AIR DEFEATED",ICE,2)
+				center(74,"CONTINUE TO WAVE 11 OR BANK THIS RUN.")
+				rows(["SCORE","WAVE","KILLS"],[game.money.score,game.waves.wave,game.money.kills],100)
+			"over","cleared":
+				center(31,"SCORE BANKED" if mode=="cleared" else "SIGNAL LOST",ROSE,2)
 				var m = game.money
 				rows(["SCORE","WAVE","KILLS","HEADSHOT KILLS","SPENT","TIME","BEST"],[m.score,game.waves.wave,m.kills,m.heads,m.spent,clock(),game.save.best],59)
 				center(236,"R  /  QUICK RETRY",SUN)
@@ -421,6 +427,12 @@ func hud():
 		center(112 if special_break else 67,game.message,SUN)
 	if game.grid.arena:
 		showtime.stage_hud(self)
+	if waves.cache.visible:
+		var offset = waves.CACHE_POS-p.pos
+		center(82,"CACHE   %dM%s" % [ceili(offset.length()),"   /   OPEN YARD GATE" if not game.grid.costs.has(Vector2i(waves.CACHE_POS)) else ""],SUN)
+		var dir = offset.normalized().rotated(-p.yaw)
+		var tip = Vector2(240,101)
+		draw_colored_polygon(PackedVector2Array([tip+dir*7,tip-dir*4+dir.orthogonal()*4,tip-dir*4-dir.orthogonal()*4]),SUN)
 	showtime.banner(self)
 
 func _draw():

@@ -26,6 +26,7 @@ var next_fan = 0.0
 var next_cache = 0.0
 var pattern = 0
 var attack = 0
+var deck: Sprite3D
 var aim = Vector2.ZERO
 var meters = MultiMesh.new()
 
@@ -106,10 +107,20 @@ func build(club):
 	bars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(bars)
 	shots = Shot.new(self)
+	deck = Sprite3D.new()
+	deck.texture = preload("res://art/bonus_speaker.png")
+	deck.pixel_size = 0.016
+	deck.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	deck.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	deck.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	deck.hide()
+	add_child(deck)
 	hide()
 
 func reset(game):
 	hide()
+	deck.hide()
 	game.club.show()
 	boss = null
 	home = null
@@ -176,6 +187,24 @@ func hit(game,amount):
 		game.audio.play("warp",0.7)
 		game.notice("PHASE %d   /   " % (phase+1)+PHASES[phase])
 
+func deck_hit(origin,dir,slope,near):
+	if not deck.visible:
+		return INF
+	var offset = Vector2(deck.position.x,deck.position.z)-Vector2(origin.x,origin.z)
+	var distance = dir.dot(offset)
+	if distance<=0 or distance>=near or absf(dir.cross(offset))>0.52:
+		return INF
+	if absf(origin.y+slope*distance-deck.position.y)>0.52:
+		return INF
+	return distance
+
+func interrupt(game):
+	boss.windup = 0
+	next_attack = 2.35
+	deck.hide()
+	game.audio.play("vinyl",0.75)
+	game.notice("DECK JAMMED   /   VOLLEY CANCELED")
+
 func perform(dt,game):
 	var p = game.player
 	shield = maxf(0,shield-dt)
@@ -184,6 +213,7 @@ func perform(dt,game):
 	if boss.windup>0:
 		boss.windup -= dt
 		if boss.windup<=0:
+			deck.hide()
 			var spread = phase if attack==Shot.VINYL else 0
 			for i in range(-spread,spread+1):
 				shots.launch(boss.pos,aim,attack,i*0.21)
@@ -197,6 +227,10 @@ func perform(dt,game):
 		pattern += 1
 		aim = p.pos
 		boss.windup = 0.85-phase*0.1
+		if phase==2 and attack==Shot.VINYL and pattern%4==3:
+			boss.windup = 1.25
+			deck.position = Vector3(boss.pos.x+(1.85 if boss.pos.x<11 else -1.85),1.25,boss.pos.y+0.35)
+			deck.show()
 		game.audio.play("hex",0.44)
 
 func tick(dt,game,cap):
@@ -209,6 +243,7 @@ func tick(dt,game,cap):
 	if boss.hp<=0:
 		if victory<=0:
 			victory = 1.65
+			deck.hide()
 			game.player.dance = 0
 			game.pool.reset()
 			game.effects.reset()

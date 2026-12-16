@@ -24,7 +24,7 @@ var pickups
 var bonuses
 var player
 var weapon
-var waves
+var waves = Waves.new()
 var money
 var perks
 var interaction
@@ -55,6 +55,7 @@ func _ready():
 	add_child(view)
 	view.own_world_3d = true
 	view.add_child(club)
+	waves.setup_cache(view)
 	club.build(grid)
 	view.add_child(stage)
 	stage.build(club)
@@ -195,7 +196,10 @@ func start(test=false):
 	player.pos = grid.start
 	player.camera(cam)
 	weapon = Weapons.new()
+	var cache = waves.cache
 	waves = Waves.new()
+	waves.cache = cache
+	waves.cache.hide()
 	audio.cue.stop()
 	audio.banner_music.stop()
 	audio.reset_calls()
@@ -211,6 +215,12 @@ func start(test=false):
 	else:
 		menu("play")
 		club.dj.sync(audio)
+
+func finish_run():
+	if mode!="encore":
+		return
+	save.record(money,waves.wave)
+	menu("cleared")
 
 func notice(text):
 	message = text
@@ -249,7 +259,7 @@ func _input(event):
 				"play": menu("pause")
 				"pause","perks": menu("play")
 				"settings","stats","guide": menu(back_to)
-				"benchmark","results","over":
+				"benchmark","results","over","cleared":
 					auto_bench = false
 					menu("main")
 			return
@@ -358,6 +368,6 @@ func _physics_process(dt):
 			spark[1].y -= dt*10
 			spark[0].position += spark[1]*dt
 			spark[0].visible = spark[2] > 0
-	if player.hp<=0:
+	if mode=="play" and player.hp<=0:
 		save.record(money,waves.wave)
 		menu("over")

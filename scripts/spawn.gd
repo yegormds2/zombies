@@ -2,10 +2,13 @@ extends RefCounted
 
 var cursor = 0
 
-func next(grid,player,pool):
+func next(grid,player,pool,side=0):
 	var best = null
 	var high = -INF
+	var preferred = null
+	var preferred_score = -INF
 	var n = grid.spawns.size()
+	var right = player.forward().rotated(PI/2)
 	for j in n:
 		var pt = grid.spawns[(j+cursor)%n]
 		if not grid.costs.has(Vector2i(pt)):
@@ -21,8 +24,12 @@ func next(grid,player,pool):
 			if e.pos.distance_squared_to(pt) < 2.0:
 				score -= 8
 		score += randf()*8
+		var match_direction = (pt-player.pos).normalized().dot(player.forward())>0.55 if side==2 else side!=0 and (pt-player.pos).dot(right)*side>1.5
+		if match_direction and score>preferred_score:
+			preferred_score = score
+			preferred = pt
 		if score > high:
 			high = score
 			best = pt
 	cursor += 1
-	return best
+	return preferred if preferred!=null else best

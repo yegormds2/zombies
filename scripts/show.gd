@@ -89,7 +89,8 @@ func stage_hud(ui):
 	elif boss.windup>0:
 		var note = stage.attack==0
 		ui.box(149,35,182,15,ui.GLASS)
-		ui.center(39,"NOTE   /   STEP ASIDE" if note else "VINYL   /   JUMP",ui.ROSE if note else ui.ICE)
+		var hint = "SHOOT THE LIT DECK" if stage.deck.visible else ("NOTE   /   STEP ASIDE" if note else "VINYL   /   JUMP")
+		ui.center(39,hint,ui.ROSE if note else ui.ICE)
 		ui.draw_texture_rect_region(DISCS,Rect2(131,34,17,17),Rect2(0,32*stage.attack,32,32))
 	if game.player.dance>0:
 		var left = game.player.dance

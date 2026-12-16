@@ -44,8 +44,9 @@ func wake(at, species, wave, index):
 	height = [1.9,1.78,2.22,2.08,0.67,1.86,3.65][kind]
 	radius = [0.36,0.32,0.51,0.39,0.55,0.4,1.28][kind]
 	speed = [1.62,3.38,1.1,1.56,3.15,2.16,0.0][kind] * minf(1.7,1+wave*0.032)
-	# Add 12% of base HP per wave, then 15% per wave after the DJ.
-	var growth = 100+12*(wave-1)+3*maxi(0,wave-10)
+	# Keep early breakpoints. Later rounds lean more on enemy combinations.
+	var early = mini(wave,30)
+	var growth = 100+12*(early-1)+3*maxi(0,early-10)+4*maxi(0,wave-30)
 	max_hp = BOSS_HP if kind==BOSS else floori(BASE_HP[kind]*growth/100.0)
 	hp = max_hp
 	web_time = 0.0

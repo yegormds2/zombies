@@ -66,15 +66,18 @@ Animated titles appear during the break. They respond to camera turns and break 
 
 | Wave | What changes |
 | --- | --- |
+| 3 • Bouncer and flankers | A bouncer takes the front while two runners use a side approach. |
 | 5 • WEB RUSH | Only spiders. Waves 6 and 7 mix them with the three regular zombie types. |
+| 6 • Two-sided attack | The opening group alternates approaches around the player. |
+| 7 • Courtyard cache | Optional pickup worth $250 and up to two spare magazines. The HUD points toward it. If the yard is locked, open its shutter first. The cache expires at wave clear. |
 | 8 • HEX CHOIR | Only mages, up to six at once. They join the regular mix on wave 9. Wave 80 brings them back with HEX ENCORE. |
 | 10 • DEAD AIR | A portal takes you to The Void for a three-phase set by zombie DJ Dead Air. |
 
 DJ Dead Air has 13,500 HP split into three phases of 4,500 HP each. Fan Club sends one fan every 4.3 seconds with a maximum of three. Final Remix sends one every 1.35 seconds with a maximum of eight. The active enemy limit includes the DJ.
 
-**Sound Check** starts with notes and low vinyl discs. Step sideways on the note warning or take cover behind a speaker stack. Jump over vinyl. Getting hit by a note makes you dance in place for three seconds. You can still take damage. **Fan Club** brings running zombie fans throwing pink foil condom packets, plus three-disc volleys. **Final Remix** speeds up the DJ and fans and spreads five records per volley. Each phase change briefly shields the DJ. Spider Widow works on the fans. The boss resists its instant kill.
+**Sound Check** starts with notes and low vinyl discs. Step sideways on the note warning or take cover behind a speaker stack. Jump over vinyl. Getting hit by a note makes you dance in place for three seconds. You can still take damage. **Fan Club** brings running zombie fans throwing pink foil condom packets, plus three-disc volleys. **Final Remix** speeds up the DJ and fans and spreads five records per volley. Shoot the lit console during a charged vinyl attack to cancel the volley and gain a brief opening. Each phase change briefly shields the DJ. Spider Widow works on the fans. The boss resists its instant kill.
 
-Ammo cases appear on either side of the stage every 12 seconds. Defeating the DJ clears the stage and returns you to your previous spot and facing in the club. Your gear, perks, unlocked routes, damage and earnings carry over. Wave 11 resumes normal play after a shopping break.
+Ammo cases appear on either side of the stage every 12 seconds. Defeating the DJ clears the stage and returns you to your previous spot and facing in the club. Your gear, perks, unlocked routes, damage and earnings carry over. After the victory, bank the score or choose to continue to wave 11 after a shopping break. From wave 13, a special opening group rotates every three waves between flanking runners, mages with bouncers, and spiders escorted by runners.
 
 ### Rare power-ups
 
@@ -112,7 +115,7 @@ The bar on the west side sells the shotgun. The eastern courtyard has a rifle. O
 | ARMOR / E | Buy or upgrade to 50, 100 or 150 armor points. Each tier comes fully repaired. | 250 / 700 / 1200 |
 | ARMOR / F | Restore all missing armor at the current tier | 2 per missing point |
 | AMMO / E | Six spare magazines for the selected gun | 180 |
-| AMMO / F | One grenade, up to four carried | 90 |
+| AMMO / F | One grenade, up to four carried, with two purchases shared across stations per wave | 90 |
 | MOD | Each level adds 46% of base damage. Guns also gain 50% of base magazine and reserve capacity. | 2000 / 5000 / 10000 |
 | BLAST | Install a 15% chance for direct kills with the equipped weapon to explode | 1250 per weapon |
 | Shutters | Open a route until the next run | 300–680 |
@@ -135,9 +138,9 @@ BLAST works on firearms and the blade. The blast deals 55 damage at the center, 
 
 A headshot kill adds $10 and 45 score. Clearing wave N pays $30 plus $5 per wave number and awards 75 plus 15 × N score. Spending only reduces the wallet. The scoring scale for local records stays the same.
 
-Each wave through wave 10 adds 12% of base HP to non-boss enemies. Each later wave adds 15% of base HP. A standard clubgoer starts at 66 HP and reaches 129 HP on wave 9 and 236 HP on wave 20.
+Each wave through wave 10 adds 12% of base HP to non-boss enemies. Waves 11–30 add 15% of base HP per wave. From wave 31, the increase slows to 4% per wave. Regular wave size grows by one enemy per round after 20 and caps at 90. Wave 80 keeps its full 245-mage encore with at most six active at once. A standard clubgoer starts at 66 HP and reaches 129 HP on wave 9 and 236 HP on wave 20.
 
- Death records the score, highest wave, lifetime kills and completed runs. Restarting or abandoning a live run discards it. Records and settings are stored in `user://club.cfg`, normally `~/.local/share/neon-outbreak/club.cfg` on Linux, or under `$XDG_DATA_HOME/neon-outbreak/`.
+ Death or banking the score after the boss records the score, highest wave, lifetime kills and completed runs. Restarting or abandoning a live run discards it. Records and settings are stored in `user://club.cfg`, normally `~/.local/share/neon-outbreak/club.cfg` on Linux, or under `$XDG_DATA_HOME/neon-outbreak/`.
 
 MOD upgrades apply to the equipped item only. The station shows the next magazine and reserve limits before purchase. Each upgrade supplies the extra rounds immediately. Reloading, ammo cases and AMMO stations use the upgraded capacities. DoubleShot still spends one round per pair at the normal firing rate.
 

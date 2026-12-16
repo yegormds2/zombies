@@ -12,7 +12,7 @@ const KICK = [0.042,0.092,0.024,0.055,0.012]
 const BASE_FOV = 72.0
 const ZOOM = [1.35,1.22,1.45,2.15,1.0]
 const AIM_TIME = [0.15,0.20,0.16,0.22,0.16]
-const AIM_SPREAD = [0.32,0.79,0.48,0.18,1.0]
+const AIM_SPREAD = [0.32,0.60,0.48,0.18,1.0]
 const STARTING_GRENADES = 2
 const GRENADE_CAP = 4
 const BLAST_MOD_CHANCE = 0.15
@@ -183,6 +183,14 @@ func trace(game,dir,slope):
 			near = t
 			target = e
 			head = top
+	if slot!=4 and game.grid.arena:
+		var deck_distance = game.stage.deck_hit(game.cam.position,dir,slope,near)
+		if deck_distance<near:
+			var impact = Vector3(pos.x+dir.x*deck_distance,game.cam.position.y+slope*deck_distance,pos.y+dir.y*deck_distance)
+			game.effects.shot(game.ui.muzzle(),impact,slot)
+			hit = 0.14
+			game.stage.interrupt(game)
+			return
 	if slot!=4:
 		var impact = Vector3(pos.x+dir.x*near,game.cam.position.y+slope*near,pos.y+dir.y*near)
 		game.effects.shot(game.ui.muzzle(),impact,slot)

@@ -13,6 +13,7 @@ func run(game):
 	special_wave_music(game)
 	club_sound(game)
 	progression(game)
+	wave_scenarios(game)
 	encore(game)
 	powerup_drops(game)
 	await perk_bar(game)
@@ -592,7 +593,11 @@ func grenades(game):
 	game.money.points = 500
 	for i in 4:
 		station_key(game,KEY_F)
-	check(w.grenades==4 and game.money.points==230 and game.money.spent==270,"grenade purchases charge once each up to capacity")
+	check(w.grenades==3 and game.money.points==320 and game.money.spent==180,"grenade stock shared across stations")
+	check(game.money.grenade_issue(w,game.waves.wave)!="","stock limit visible")
+	game.waves.wave += 1
+	station_key(game,KEY_F)
+	check(w.grenades==4 and game.money.points==230 and game.money.spent==270,"grenade stock refreshes at next wave")
 	w.select(0)
 	w.reserve[0] = 1
 	station_key(game,KEY_E)
@@ -943,6 +948,19 @@ func encore(game):
 		if shot.sprite.visible and shot.kind==shots.VINYL:
 			discs += 1
 	check(discs==5,"final remix vinyl spread")
+	stage.pattern = 2
+	stage.next_attack = 0
+	stage.perform(0.03,game)
+	check(stage.deck.visible and boss.windup>1,"special vinyl volley exposes deck")
+	game.weapon.select(0)
+	p.pos = Vector2(stage.deck.position.x, stage.deck.position.z+2.5)
+	p.camera(game.cam)
+	var to_deck = stage.deck.position-game.cam.position
+	var flat = Vector2(to_deck.x,to_deck.z)
+	game.weapon.trace(game,flat.normalized(),to_deck.y/flat.length())
+	check(not stage.deck.visible and boss.windup==0 and stage.next_attack>1,"shooting console interrupts volley")
+	p.pos = spawn
+	p.camera(game.cam)
 	shots.clear()
 	stage.next_attack = 100
 	w.update(0.36,game,10)
@@ -963,8 +981,19 @@ func encore(game):
 	check(game.grid==home and game.club.visible and not stage.visible and w.rest==9,"return to club")
 	check(p.pos==Vector2(12.5,38.5) and p.ground==4 and p.yaw==1.2,"return to same floor and direction")
 	check(game.perks.owned[4] and not game.club.gates.E.visible and p.hp==65,"return retains perks, gates and damage")
+	check(game.mode=="encore","victory pauses at decision")
+	game._physics_process(15)
+	check(w.wave==10 and w.rest==9,"decision freezes wave timer")
+	game.ui.activate(1)
 	w.update(9.1,game,10)
-	check(w.wave==11 and pool.live.size()==1 and w.pending==37,"normal waves resume")
+	check(game.mode=="play" and w.wave==11 and pool.live.size()==1 and w.pending==37,"normal waves resume")
+	w.wave = 10
+	var runs_before = game.save.runs
+	game.menu("encore")
+	game.ui.index = 1
+	game.ui.activate(1)
+	game.finish_run()
+	check(game.mode=="cleared" and game.save.runs==runs_before+1,"bank score closes the run exactly once")
 	game.start()
 	game.waves.wave = 9
 	game.waves.update(4.1,game,10)
@@ -1030,3 +1059,31 @@ func powerup_drops(game):
 	bonus.on_kill(game.stage.boss,game)
 	check(not bonus.drops[0].sprite.visible,"boss arena forbids drops")
 	game.start()
+
+func wave_scenarios(game):
+	game.start()
+	var w = game.waves
+	var p = game.player
+	var pool = game.pool
+	for wave in [3,6,13,16,19]:
+		w.wave = wave-1
+		w.rest = 0.01
+		var roster = []
+		for i in 3:
+			w.update(1.5,game,1)
+			roster.append(pool.live[0].kind if not pool.live.is_empty() else -1)
+			pool.reset()
+		var expected = {3:[2,1,1],6:[0,1,0],13:[0,1,1],16:[2,3,2],19:[4,1,4]}
+		check(roster==expected[wave],"scripted opening roster "+str(wave))
+	check(w.count_for(20)==65 and w.count_for(70)==90 and w.count_for(80)==245,"late wave pacing with wave 80 exception")
+	w.wave = 6
+	w.rest = 0.01
+	w.update(0.02,game,10)
+	check(w.cache.visible and not game.grid.costs.has(Vector2i(w.CACHE_POS)),"courtyard objective behind gate")
+	game.grid.unlock("F")
+	game.grid.rebuild(p.pos)
+	check(game.grid.costs.has(Vector2i(w.CACHE_POS)),"opening courtyard makes cache reachable")
+	p.pos = w.CACHE_POS
+	game.weapon.reserve[0] = 0
+	w.update(0.02,game,10)
+	check(not w.cache.visible and game.money.points==500 and game.weapon.reserve[0]==24,"cache rewards once on pickup")
