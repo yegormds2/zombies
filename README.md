@@ -4,7 +4,7 @@ Miami, 1986. Club Nova has locked its doors. Survive as many waves as you can, o
 
 ![Club Nova title artwork](art/dusk.png)
 
-A single-player, offline Godot 4 project for Windows and Fedora Linux x86_64. It uses GDScript, the OpenGL Compatibility renderer, a fully 3D club, billboard enemies and hand-designed pixel sprites. No network services, plugins or separate asset packs are needed.
+A single-player, offline Godot 4 project for Windows and Fedora Linux x86_64. It uses GDScript, Vulkan on Windows and OpenGL on Fedora, a fully 3D club, billboard enemies and hand-designed pixel sprites. No network services, plugins or separate asset packs are needed.
 
 ## Portable builds
 

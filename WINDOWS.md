@@ -2,10 +2,10 @@
 
 Распакуйте Windows-архив целиком и запустите **NeonOutbreak.exe**. Файл **NeonOutbreak.pck** должен лежать рядом с ним. В архиве есть подписанный исполняемый файл Godot 4.5.1 и ресурсы игры. Установка редактора не нужна.
 
-Для игры нужны драйверы с поддержкой OpenGL 3.3. Если OpenGL недоступен, а видеокарта поддерживает Vulkan, из папки с игрой можно запустить её в PowerShell командой
+В Windows игра по умолчанию использует Vulkan. На компьютере без поддержки Vulkan можно попробовать OpenGL 3.3. Для этого откройте PowerShell в папке игры и выполните команду
 
 ```powershell
-.\NeonOutbreak.exe --rendering-method mobile --rendering-driver vulkan
+.\NeonOutbreak.exe --rendering-method gl_compatibility --rendering-driver opengl3
 ```
 
 ## Запуск из исходников

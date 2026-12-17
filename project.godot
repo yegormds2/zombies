@@ -13,5 +13,7 @@ window/vsync/vsync_mode=0
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method.windows="mobile"
+rendering_device/driver.windows="vulkan"
 textures/canvas_textures/default_texture_filter=0
 environment/defaults/default_clear_color=Color(0.035,0.012,0.095,1)
