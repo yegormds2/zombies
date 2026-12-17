@@ -19,6 +19,7 @@ const Smoke = preload("res://tests/smoke.gd")
 var grid = Grid.new()
 var club = Club.new()
 var stage = preload("res://scripts/stage.gd").new()
+var moon = preload("res://scripts/moon.gd").new()
 var matrix = preload("res://scripts/matrix.gd").new()
 var pool
 var effects
@@ -74,6 +75,7 @@ func _ready():
 	pickups = preload("res://scripts/pickups.gd").new(view)
 	bonuses = preload("res://scripts/bonuses.gd").new(view)
 	view.add_child(matrix)
+	view.add_child(moon)
 	view.audio_listener_enable_3d = true
 	view.add_child(cam)
 	cam.fov = Weapons.BASE_FOV
@@ -168,7 +170,7 @@ func eliminate(e,head,allow_bonus=true):
 
 func update_music():
 	var intermission = waves!=null and waves.wave>0 and waves.rest>0
-	audio.soundtrack(mode,back_to,intermission,waves!=null and waves.wave==10,waves!=null and waves.wave==15)
+	audio.soundtrack(mode,back_to,intermission,waves!=null and waves.wave in [10,20],waves!=null and waves.wave==15)
 
 func wave_transition():
 	update_music()
@@ -215,6 +217,7 @@ func menu(next):
 	ui.queue_redraw()
 
 func start(test=false):
+	moon.reset(self)
 	grid = Grid.new()
 	club.reset()
 	matrix.reset()
@@ -334,6 +337,8 @@ func back():
 			menu("main")
 
 func interact(secondary):
+	if moon.active() and (moon.locked() or (not secondary and moon.interact(self))):
+		return
 	if matrix.active():
 		if not secondary:
 			matrix.interact(self)
@@ -367,7 +372,7 @@ func pad_button(button):
 			JOY_BUTTON_DPAD_LEFT: ui.keypress(KEY_LEFT)
 			JOY_BUTTON_DPAD_RIGHT: ui.keypress(KEY_RIGHT)
 		return
-	if player.dance>0:
+	if player.dance>0 or moon.locked():
 		return
 	if stage.ride.state!=stage.ride.OFF or matrix.seated() or matrix.state==matrix.PHONE_CALL or matrix.has_launcher():
 		if button==JOY_BUTTON_RIGHT_STICK:
@@ -400,7 +405,8 @@ func _input(event):
 	if event is InputEventJoypadMotion or event is InputEventJoypadButton:
 		pad.handle(event,self)
 		return
-	if mode=="play" and player.dance>0:
+	var watch_mouse = event is InputEventMouseMotion and moon.state==moon.WATCH
+	if mode=="play" and (player.dance>0 or (moon.locked() and not watch_mouse)):
 		if not (event is InputEventKey and event.physical_keycode in [KEY_ESCAPE,KEY_F11]):
 			return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -485,6 +491,8 @@ func _process(dt):
 		player.camera(cam)
 		stage.ride.camera(cam)
 		bonuses.shake(cam)
+		if moon.locked():
+			moon.camera(self)
 	var fps = Engine.get_frames_per_second()
 	if mode in ["play","benchmark","music","enemies"] or (settings.values[7] and fps != last_fps):
 		last_fps = fps
@@ -500,7 +508,7 @@ func _physics_process(dt):
 		return
 	if mode!="play":
 		return
-	if matrix.seated():
+	if matrix.seated() or moon.locked():
 		waves.update(dt,self,settings.CAPS[settings.values[2]])
 		trigger = false
 		return
@@ -514,7 +522,7 @@ func _physics_process(dt):
 		trigger = false
 		return
 	if player.dance<=0:
-		weapon.aim_held = (mouse_aim or pad.armed[0]) and not bonuses.speaker_active() and not matrix.has_launcher()
+		weapon.aim_held = (mouse_aim or pad.armed[0]) and not bonuses.speaker_active() and not matrix.has_launcher() and not moon.loaded
 		weapon.tick(dt,audio)
 	var fov = weapon.field_of_view()
 	if not is_equal_approx(cam.fov,fov):
@@ -529,7 +537,10 @@ func _physics_process(dt):
 	effects.update(dt,self)
 	bonuses.update(dt,self)
 	if player.dance<=0 and (trigger or held or pad.armed[1]):
-		if matrix.has_launcher():
+		if moon.loaded:
+			if trigger:
+				moon.fire(self)
+		elif matrix.has_launcher():
 			if trigger:
 				matrix.fire_rocket(self)
 		elif bonuses.speaker_active():

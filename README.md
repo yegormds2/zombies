@@ -4,7 +4,11 @@ Miami, 1986. Club Nova has locked its doors. Survive as many waves as you can, o
 
 ![Club Nova title artwork](art/dusk.png)
 
-A single-player, offline Godot 4 project for Fedora Linux x86_64. It uses GDScript, the OpenGL Compatibility renderer, a fully 3D club, billboard enemies and hand-designed pixel sprites. No network services, plugins or separate asset packs are needed.
+A single-player, offline Godot 4 project for Windows and Fedora Linux x86_64. It uses GDScript, the OpenGL Compatibility renderer, a fully 3D club, billboard enemies and hand-designed pixel sprites. No network services, plugins or separate asset packs are needed.
+
+## Portable builds
+
+On Windows extract the full archive and run `NeonOutbreak.exe` next to `NeonOutbreak.pck`. See [WINDOWS.md](WINDOWS.md) for export options. On Fedora extract the tar archive and run `./neon-outbreak.x86_64`. Both builds include the engine.
 
 ## Run on Fedora
 
@@ -112,6 +116,7 @@ Animated titles appear during the break. They respond to camera turns and break 
 | 10 • DEAD AIR | A portal takes you to The Void for a three-phase set by zombie DJ Dead Air. |
 | 11 • DRAGON TIME | Only flying dragons appear. |
 | 15 • ENTER THE MATRIX | Choose the office or the battle on Broadway. Either route clears the wave. |
+| 20 • TIME TO LAUNCH | Breach a lunar base, rescue the DJ and escape before the moon explodes. |
 
 On Easy, DJ Dead Air has 13,500 HP split into three phases of 4,500 HP each. Fan Club sends one fan every 4.3 seconds with a maximum of three. Final Remix sends one every 1.35 seconds with a maximum of eight. The active enemy limit includes the DJ.
 
@@ -123,7 +128,7 @@ Ammo cases appear on either side of the stage every 12 seconds. When the DJ runs
 
 **Super Hammer** requires 15 hits. Move sideways with A/D, the mouse or the left stick. Swing with LMB or RT when the crosshair turns cyan.
 
-The final hammer hit earns a $2,000 bonus. Victory returns you to your previous spot and facing in the club. Your gear, perks, unlocked routes, damage and earnings carry over. Bank the score or choose to continue to wave 11 after a shopping break. Wave 11 is **DRAGON TIME**. Only flying dragons spawn, with five appearances and the same HP scaling as clubgoers. Indoors, dodge sideways as a dragon opens its mouth to breathe fire. Outside, dragons climb and shoot pink fireballs at your previous position. From wave 12 they join the normal crowds. Wave 80 keeps its dedicated mage event.
+The final hammer hit earns a $2,000 bonus. Victory returns you to your previous spot and facing in the club. Your gear, perks, unlocked routes, damage and earnings carry over. Wave 11 starts automatically after a shopping break. Wave 11 is **DRAGON TIME**. Only flying dragons spawn, with five appearances and the same HP scaling as clubgoers. Indoors, dodge sideways as a dragon opens its mouth to breathe fire. Outside, dragons climb and shoot pink fireballs at your previous position. From wave 12 they join the normal crowds. Wave 80 keeps its dedicated mage event.
 
 From wave 13, a special opening group rotates every three waves between flanking runners, mages with bouncers, and spiders escorted by runners.
 
@@ -132,9 +137,20 @@ From wave 13, a special opening group rotates every three waves between flanking
 Aim at either capsule to preview its music and projection. Press **LMB / RT** or **E / R3** to choose. The two themes *Day Off* and *Red Alert* are also available in **MUSIC**.
 
 - **Blue** takes you to a desk at Nova Software. Look around with the mouse or right stick. Aim at the bugs on the monitor and click **LMB / RT** to fix 20 of them. They appear faster and in larger groups as you progress. Click the mug to your right to regain up to 25 HP and pause new bugs for three seconds.
-- **Red** sends you to New York. Shoot Agent Marshal, then eliminate his ten weaker copies. Ammo cases appear every 4.5 seconds throughout the fight. When the giant appears, jump over the expanding shockwaves and follow the marker to a falling launcher. Walk over it after it lands and fire with **LMB / RT**. Each launcher holds one rocket. Four direct hits bring down the giant. Follow the ringing phone and press **E / R3** next to the booth.
+- **Red** sends you to New York. Shoot Agent Marshal (2,500 base HP), then eliminate his ten weaker copies (310 base HP each). Ammo cases appear every 4.5 seconds throughout the fight. When the giant appears, jump over the expanding shockwaves and follow the marker to a falling launcher. Walk over it after it lands and fire with **LMB / RT**. Each launcher holds one rocket. Eight direct hits bring down the giant. Follow the ringing phone and press **E / R3** next to the booth.
 
 Both routes return you to the club with a $5,000 bonus on top of the usual wave payout. Normal waves resume after the break.
+
+### Wave 20 • Time to Launch
+
+Look at the moon on the rooftop. The camera assists after ten seconds. After the ten-second flight and flag planting, defeat ten blaster troops, ten saber troops and ten hounds in sequence. Then defeat a mixed squad of 30. Outdoors you jump higher and fall more slowly. Inside, green traders sell perks. Both decks have shops and the reactor is upstairs.
+
+Follow the arrow and use **E / R3** to pick up the bomb outside and plant it at the reactor. Get outside at least 17 metres from the centre within 14 seconds. Once the blast clears, take the map and use the new east passage. Reach the DJ to start **MOON INVADERS**.
+
+- Protect the DJ from troops in the beam. Move clear of the pink plasma circles. The DJ has 240 HP.
+- Walk over each thrown charge and aim at the saucer. Fire with **LMB / RT**. Six hits bring it down. Missed shots get replacements.
+- Defeat the octopus with your regular weapons. Use the key on the cage. Let the DJ follow, then board the rocket together with **E / R3**.
+- Back on Earth, **EXIT RUN** saves the result. **KEEP PLAYING** starts wave 21 after the break. Alien troops join the club waves under a shattered moon.
 
 ### Rare power-ups
 
@@ -142,7 +158,7 @@ Kills can drop a Rabid Runner at 0.7% or a Super Speaker at 0.5%. At most one po
 
 - The runner hunts reachable enemies for 13 seconds and kills each in one hit.
 - The speaker replaces your weapon for 15 seconds. Fire a bass blast to kill and throw enemies in front of you within 9 metres. Walls and closed shutters block the blast. When the effect ends, your weapon returns with its ammunition.
-- The boss portal clears active and uncollected power-ups. Power-ups are unavailable on waves 10 and 15.
+- The boss portal clears active and uncollected power-ups. Power-ups are unavailable on waves 10, 15 and 20.
 
 ### Supplies and survival
 
@@ -199,17 +215,21 @@ BLAST works on firearms and the blade. The blast deals 55 damage at the center, 
 | Mage | $45 | 170 |
 | Spider | $20 | 85 |
 | Fan | $10 | 120 |
+| Blaster | $55 | 195 |
+| Saber | $55 | 190 |
+| Hound | $35 | 145 |
+| Octopus | $1,800 | 6,000 |
 | DJ | $750 | 2500 |
 
 A headshot kill adds $10 and 45 score. Clearing wave N pays $30 plus $5 per wave number and awards 75 plus 15 × N score. Spending only reduces the wallet. The scoring scale for local records stays the same.
 
 Each wave through wave 10 adds 12% of base HP to non-boss enemies. Waves 11–30 add 15% of base HP per wave. From wave 31, the increase slows to 4% per wave. On Easy, a standard clubgoer starts at 66 HP and reaches 129 HP on wave 9 and 236 HP on wave 20.
 
-Through wave 30, wave N schedules 5 + 3 × N enemies except for the boss encounters on waves 10 and 15. Wave 30 has 95 enemies. Wave 31 jumps to 155, then each wave adds three more. Wave 80 has 302 mages. The HUD counts both live enemies and those still waiting to spawn.
+Through wave 30, wave N schedules 5 + 3 × N enemies except for the boss encounters on waves 10, 15 and 20. Wave 30 has 95 enemies. Wave 31 jumps to 155, then each wave adds three more. Wave 80 has 302 mages. The HUD counts both live enemies and those still waiting to spawn.
 
 The default limit is 90 live enemies. The first group arrives gradually. In waves larger than the active limit, every kill frees a slot for a replacement on the next physics tick, including multiple kills from one explosion. With 180 enemies remaining and a full crowd, 90 are active and 90 are waiting. Once the queue is empty, defeat all remaining enemies to start the break. The introductory mage and dragon encounters on waves 8 and 11 keep their limits of six and nine respectively.
 
-Death or banking the score after the boss records the score, highest wave, lifetime kills and completed runs. Restarting or abandoning a live run discards it. Records and settings are stored in `user://club.cfg`, normally `~/.local/share/neon-outbreak/club.cfg` on Linux, or under `$XDG_DATA_HOME/neon-outbreak/`.
+Death or banking the score after the lunar finale records the score, highest wave, lifetime kills and completed runs. Restarting or abandoning a live run discards it. Records and settings are stored in `user://club.cfg`, normally `~/.local/share/neon-outbreak/club.cfg` on Linux, or under `$XDG_DATA_HOME/neon-outbreak/`.
 
 MOD upgrades apply to the equipped item only. Tier 1 adds violet rails, tier 2 adds red-orange vents and tier 3 adds a mint-colored side module. The blade gets a reinforced guard, studs and a glowing groove. Each tier changes the attack sound and matches the firearm flash and tracer to its new color. The station shows the next magazine and reserve limits before purchase. Each upgrade supplies the extra rounds immediately. Reloading, ammo cases and AMMO stations use the upgraded capacities. DoubleShot still spends one round per pair at the normal firing rate.
 

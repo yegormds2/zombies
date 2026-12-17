@@ -19,6 +19,15 @@ func banner(ui):
 	if out>=1:
 		return
 	var title = w.ANNOUNCEMENTS[upcoming][0]
+	if upcoming==20:
+		var fade = smoothstep(w.BANNER_DELAY,0.85,t)*(1-out)
+		var y0 = 106-48*smoothstep(1.9,3.3,t)-(1-fade)*170
+		ui.box(35,y0-10,410,61,ui.GLASS)
+		ui.box(35,y0-10,410,2,ui.ICE)
+		ui.box(35,y0+49,410,2,ui.ROSE)
+		ui.center(y0,title,ui.PAPER,4)
+		ui.center(y0+34,"03   /   ROOFTOP    >    LUNAR OUTPOST 07",ui.SUN)
+		return
 	if upcoming==15:
 		var slide = smoothstep(w.BANNER_DELAY,0.8,t)*(1-out)
 		if slide<=0:

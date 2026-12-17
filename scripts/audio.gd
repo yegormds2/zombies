@@ -19,6 +19,7 @@ const BANNER_TRACKS = {
 	"intro_mages":preload("res://sound/intro_mages.ogg"),
 	"intro_dragons":preload("res://sound/intro_dragons.ogg"),
 	"intro_matrix":preload("res://sound/intro_matrix.ogg"),
+	"intro_launch":preload("res://sound/warp.ogg"),
 	"intro_boss":preload("res://sound/intro_boss.ogg"),
 }
 var preview
@@ -108,6 +109,8 @@ func reset_calls():
 		v.stop()
 
 func enemy_call(kind,distance,now):
+	if kind>=8:
+		kind = [3,2,4,7][kind-8]
 	# Reserve a voice for each species. Leave gaps for attack warnings.
 	if sfx==0 or now<next_call or now<repeat_after[kind]:
 		return false

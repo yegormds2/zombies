@@ -13,9 +13,10 @@ func scan(game):
 		code = "service"
 		if p.pitch < -0.25:
 			return
-	if grid.arena:
+	if grid.arena and not grid.lunar:
 		return
-	for table in [grid.doors,grid.shops,grid.BAR,grid.DEFENSE]:
+	var tables = [grid.shops] if grid.lunar else [grid.doors,grid.shops,grid.BAR,grid.DEFENSE]
+	for table in tables:
 		for tile in table:
 			if table==grid.BAR and p.pos.y<tile.y+1:
 				continue
@@ -34,7 +35,7 @@ func scan(game):
 	if code=="defense":
 		prompt = game.defense.shop_prompt(game.pad.active)
 	elif code=="perks":
-		prompt = "[E]   BARTENDER   /   BUY PERKS"
+		prompt = ("[R3]" if game.pad.active else "[E]")+"   "+("ALIEN TRADER" if grid.lunar else "BARTENDER")+"   /   BUY PERKS"
 	elif code != "":
 		var bank = game.money
 		var issue = bank.blocked(code,game.weapon,p)

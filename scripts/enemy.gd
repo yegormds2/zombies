@@ -5,10 +5,15 @@ const SPIDER = 4
 const FAN = 5
 const BOSS = 6
 const DRAGON = 7
+const BLASTER = 8
+const SABER = 9
+const HOUND = 10
+const OCTOPUS = 11
+var hunts_dj = false
 const BOSS_HP = 13500
-const BASE_HP = [66,47,197,92,32,44,BOSS_HP,66]
-const COOLDOWN = [1.18,0.83,1.52,1.3,1.32]
-const CONTACT = [18,13,33,14,9]
+const BASE_HP = [66,47,197,92,32,44,BOSS_HP,66,54,74,34,1800]
+const COOLDOWN = [1.18,0.83,1.52,1.3,1.32,0,0,0,1.2,1.05,0.78,1.55]
+const CONTACT = [18,13,33,14,9,0,0,0,14,31,15,42]
 const HEALTH_BAR_DURATION = 2.0
 var variant = 0
 var flight = 0.0
@@ -45,15 +50,16 @@ func wake(at, species, wave, index, health_percent):
 	pos = at
 	dest = pos
 	kind = species
+	hunts_dj = false
 	windup = 0
 	casting = false
 	flight = 0.78 if kind==DRAGON else 0.0
 	breath = 0.0
 	ranged = false
 	variant = 0
-	height = [1.9,1.78,2.22,2.08,0.67,1.86,3.65,1.34][kind]
-	radius = [0.36,0.32,0.51,0.39,0.55,0.4,1.28,0.52][kind]
-	speed = [1.62,3.38,1.1,1.56,3.15,2.16,0.0,2.34][kind] * minf(1.7,1+wave*0.032)
+	height = [1.9,1.78,2.22,2.08,0.67,1.86,3.65,1.34,1.96,2.15,1.02,4.25][kind]
+	radius = [0.36,0.32,0.51,0.39,0.55,0.4,1.28,0.52,0.41,0.43,0.52,1.92][kind]
+	speed = [1.62,3.38,1.1,1.56,3.15,2.16,0.0,2.34,1.53,2.10,3.54,1.42][kind] * minf(1.7,1+wave*0.032)
 	# Keep early breakpoints. Later rounds lean more on enemy combinations.
 	var early = mini(wave,30)
 	var growth = 100+12*(early-1)+3*maxi(0,early-10)+4*maxi(0,wave-30)
@@ -78,7 +84,7 @@ func hurt(amount: int) -> void:
 	health_bar_time = HEALTH_BAR_DURATION
 
 func can_touch(game,offset,dist):
-	return kind not in [BOSS,DRAGON] and dist<1.12 and (kind!=SPIDER or game.player.lift<0.48) and game.grid.wall(pos,offset.normalized(),dist)>=dist
+	return kind not in [BOSS,DRAGON] and dist<(2.35 if kind==OCTOPUS else 1.12) and (kind not in [SPIDER,HOUND] or game.player.lift<0.48) and game.grid.wall(pos,offset.normalized(),dist)>=dist
 
 func mouth():
 	return Vector3(pos.x,ground+height*0.4,pos.y)
@@ -93,7 +99,7 @@ func fly(dt,game,offset,dist):
 	flight = move_toward(flight,altitude,dt*3.2)
 	if not grid.outside(Vector2i(pos)):
 		flight = minf(flight,4.0-height-0.12)
-	ground = grid.elevation(pos.y)+flight
+	ground = grid.floor_at(pos)+flight
 	var origin = mouth()
 	if breath>0:
 		breath = maxf(0,breath-dt)
@@ -142,6 +148,8 @@ func move(dt,game):
 	web_time = maxf(0.0,web_time-dt)
 	var grid = game.grid
 	var player = game.player
+	if hunts_dj and game.moon.defending():
+		return game.moon.raid(self,game,dt-0.7*trapped)
 	var offset = player.pos-pos
 	var dist = offset.length()
 	think -= dt
@@ -158,9 +166,13 @@ func move(dt,game):
 			if kind==FAN:
 				game.stage.shots.launch(pos,Vector2(aim.x,aim.z),game.stage.shots.PACKET)
 				game.audio.play("pop",0.48)
-			elif game.effects.cast(grid.at(pos,1.46),aim):
+			elif kind==OCTOPUS:
+				for i in range(-2,3):
+					game.effects.cast(grid.at(pos,1.46),aim+Vector3(i*1.3,0,i*0.83),true)
+				game.audio.play("bass_blast")
+			elif game.effects.cast(grid.at(pos,1.46),aim,kind==BLASTER):
 				game.audio.play("flare",0.55)
-			attack = 2.65
+			attack = 2.1 if kind==BLASTER else 2.65
 			think = 0
 		return 0
 	if think <= 0:
@@ -173,14 +185,14 @@ func move(dt,game):
 				aim = grid.at(player.pos)
 				windup = 0.52
 				return 0
-		if kind==MAGE and dist>2.6 and dist<15:
+		if kind in [MAGE,BLASTER,OCTOPUS] and dist>2.6 and dist<(22 if kind!=MAGE else 15):
 			var origin = grid.at(pos,1.46)
 			var target = grid.at(player.pos,player.lift+player.eye*0.7)
 			if grid.wall(pos,offset/dist,dist,origin.y,(target.y-origin.y)/dist)>=dist:
-				casting = dist < 8.5
+				casting = dist < 8.5 and kind!=OCTOPUS
 				if attack<=0:
 					aim = target
-					windup = 0.68
+					windup = 0.35 if kind==BLASTER else 0.68
 					game.audio.play("hex",0.52)
 					return 0
 		if dist < 6:
@@ -198,7 +210,7 @@ func move(dt,game):
 	if dist < 0.75 and kind!=DRAGON:
 		delta = -offset.normalized()*dt*1.8
 	pos = grid.slide(pos,delta+push*dt,0.205)
-	ground = grid.elevation(pos.y)+flight
+	ground = grid.floor_at(pos)+flight
 	if kind!=DRAGON:
 		phase += dt*speed*4.0
 	return 0

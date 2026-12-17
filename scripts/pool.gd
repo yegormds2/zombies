@@ -17,6 +17,12 @@ const ENEMY_TEXTURES = [
 	preload("res://art/enemies/dragon3.png"),
 	preload("res://art/enemies/dragon4.png"),
 ]
+const LUNAR_ART = [
+	preload("res://art/enemies/blaster.png"),
+	preload("res://art/enemies/saber.png"),
+	preload("res://art/enemies/hound.png"),
+	preload("res://art/enemies/octopus.png"),
+]
 const HEALTH_BAR_STEPS = 32
 const HEALTH_BAR_FRAME_HEIGHT = 5
 var free_list = []
@@ -92,7 +98,7 @@ func spawn(at,kind,wave,ground=0.0):
 		e.variant = dragons%5
 		dragons += 1
 	live.append(e)
-	e.sprite.texture = ENEMY_TEXTURES[kind+e.variant]
+	e.sprite.texture = LUNAR_ART[kind-Enemy.BLASTER] if kind>=Enemy.BLASTER else ENEMY_TEXTURES[kind+e.variant]
 	e.sprite.pixel_size = e.height/(94.0 if kind==Enemy.BOSS else 62.0)
 	e.sprite.modulate = Color.WHITE
 	e.sprite.visible = true
@@ -131,10 +137,10 @@ func draw_enemy(e):
 	var scale_y = 1.0
 	if e.dead > 0:
 		scale_y = e.dead/0.32
-	s.scale = Vector3(2.55 if e.kind==Enemy.SPIDER else 1.0,maxf(0.01,scale_y),1)
+	s.scale = Vector3(2.55 if e.kind==Enemy.SPIDER else (1.55 if e.kind==Enemy.HOUND else 1.0),maxf(0.01,scale_y),1)
 	s.position = Vector3(e.pos.x,e.ground+e.height*scale_y*0.5,e.pos.y)
 	var frame = int(e.phase)%2
-	if e.windup>0 or e.breath>0 or (e.kind<Enemy.FAN and e.kind!=Enemy.MAGE and e.attack > STRIKE[e.kind]):
+	if (e.kind>=Enemy.BLASTER and e.attack>0.65) or e.windup>0 or e.breath>0 or (e.kind<Enemy.FAN and e.kind!=Enemy.MAGE and e.attack > STRIKE[e.kind]):
 		frame = 2
 	if e.flash > 0 or e.dead > 0:
 		frame = 3
@@ -207,6 +213,6 @@ func update(dt,game,immortal):
 		else:
 			if e.knockback!=Vector2.ZERO:
 				e.pos = game.grid.slide(e.pos,e.knockback*dt,0.20)
-				e.ground = game.grid.elevation(e.pos.y)
+				e.ground = game.grid.floor_at(e.pos)
 				e.knockback = e.knockback.move_toward(Vector2.ZERO,38*dt)
 			draw_enemy(e)

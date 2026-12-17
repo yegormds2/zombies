@@ -28,14 +28,14 @@ const INK = Color("0b071e")
 const GLASS = Color("0b071edc")
 const LEVEL_COLORS = [Color("80ff87"),SUN,Color("ff505e")]
 const TAGLINES = ["ENJOY THE PARTY","FEEL THE PRESSURE","WELCOME TO HELL"]
-const MENUS = {
+var MENUS = {
 	"maps":["CLUB NOVA","BACK"],
 	"difficulty":Difficulty.NAMES+["BACK"],
 	"main":["PLAY","PROFILE","HOW TO PLAY","SETTINGS","RECORDS","BENCHMARK","ENEMIES","MUSIC","QUIT"],
 	"confirm":["YES","NO"],
 	"pause":["RESUME","SETTINGS","HOW TO PLAY","RESTART","MAIN MENU"],
 	"over":["RETRY","MAIN MENU"],
-	"encore":["KEEP PLAYING","BANK SCORE"],"cleared":["RETRY","MAIN MENU"],
+	"encore":["KEEP PLAYING","EXIT RUN"],"cleared":["RETRY","MAIN MENU"],
 	"stats":["BACK"],"results":["BACK"],"guide":["BACK"]
 }
 var game
@@ -219,7 +219,7 @@ func activate(dir):
 		"ENEMIES": game.menu("enemies")
 		"MUSIC": game.menu("music")
 		"RESUME","KEEP PLAYING": game.menu("play")
-		"BANK SCORE": game.finish_run()
+		"EXIT RUN": game.finish_run()
 		"SETTINGS","RECORDS","HOW TO PLAY":
 			game.back_to = game.mode
 			game.menu({"SETTINGS":"settings","RECORDS":"stats","HOW TO PLAY":"guide"}[MENUS[game.mode][index]])
@@ -461,12 +461,13 @@ func menus():
 				center(44,"PAUSED  /  "+Difficulty.NAMES[level],LEVEL_COLORS[level],2)
 				center(69,"WAVE %02d   /   %d KILLS" % [game.waves.wave,game.money.kills])
 			"encore":
-				center(36,"DEAD AIR DEFEATED",ICE,2)
-				center(58,"BOSS BONUS   +$2000",SUN)
-				center(74,"CONTINUE TO WAVE 11 OR BANK THIS RUN.")
+				center(36,"MOON DESTROYED",ICE,2)
+				center(58,"DJ RESCUED   /   +$10000",SUN)
+				center(74,"CONTINUE TO WAVE 21 OR SAVE YOUR SCORE AND EXIT.")
 				rows(["SCORE","WAVE","KILLS"],[game.money.score,game.waves.wave,game.money.kills],100)
 			"over","cleared":
-				center(31,"SCORE BANKED" if mode=="cleared" else "SIGNAL LOST",ROSE,2)
+				var reason = game.moon.failure if game.moon.failure!="" else "SIGNAL LOST"
+				center(31,"SCORE BANKED" if mode=="cleared" else reason,ROSE,2)
 				var m = game.money
 				rows(["SCORE","WAVE","KILLS","HEADSHOT KILLS","SPENT","TIME","BEST / "+Difficulty.NAMES[level]],[m.score,game.waves.wave,m.kills,m.heads,m.spent,clock(),s.stat(level,"score")],59)
 				center(236,"R  /  QUICK RETRY",SUN)
@@ -598,7 +599,12 @@ func bonus_hud(bonuses,p):
 			draw_arc(center_point,radius,PI*0.07,PI*1.93,36,c,2)
 
 func hud():
+	var moon = game.moon
+	if moon.locked():
+		moon.display.scene(self,moon)
+		return
 	var matrix = game.matrix
+	var launcher = matrix.has_launcher() or moon.loaded
 	if matrix.seated():
 		matrix.display.desk(self,matrix)
 		return
@@ -611,7 +617,7 @@ func hud():
 	game.effects.draw(self,game.cam)
 	var bonuses = game.bonuses
 	var speaker = bonuses.speaker_active()
-	if matrix.has_launcher():
+	if launcher:
 		matrix.display.launcher(self)
 	elif p.dance<=0 and not speaker and matrix.state!=matrix.PHONE_CALL:
 		gun()
@@ -651,9 +657,18 @@ func hud():
 				center(51,"LS MOVE   RS LOOK   RT FIRE   LT AIM   R3 BUY",PAPER)
 			else:
 				center(51,"WASD  MOVE   LMB  FIRE   RMB  AIM   G  GRENADE   E  BUY",PAPER)
-	text(16,29,"MATRIX" if matrix.active() else ("ON AIR" if game.grid.arena else "%02d LEFT" % remaining),DIM)
+	var subheading = "%02d LEFT" % remaining
+	if matrix.active():
+		subheading = "MATRIX"
+	elif moon.active():
+		subheading = "LUNAR OPS"
+	elif game.grid.arena:
+		subheading = "ON AIR"
+	text(16,29,subheading,DIM)
 	var floor_name = "NEW YORK" if matrix.active() else ("THE VOID" if game.grid.arena else "1F  NOVA")
-	if p.pos.y>=56:
+	if game.grid.lunar:
+		floor_name = "MOON" if game.grid.outside(Vector2i(p.pos)) else ("2F BASE" if p.ground>=3.99 else "1F BASE")
+	elif p.pos.y>=56:
 		floor_name = "3F  POOL"
 	elif p.pos.y>=48:
 		floor_name = "2F / 3F"
@@ -704,11 +719,11 @@ func hud():
 	box(333,230,138,31,GLASS)
 	box(469,230,2,31,ICE)
 	var weapon_label = "SUPER SPEAKER" if speaker else w.NAMES[w.slot]+"  +"+str(w.level[w.slot])
-	if matrix.has_launcher():
-		text(339,234,"RPG / HEAVY",matrix.GREEN)
+	if launcher:
+		text(339,234,"BLAST CANNON" if moon.loaded else "RPG / HEAVY",matrix.GREEN)
 	else:
 		text(339,234,weapon_label,ICE if speaker else w.accent())
-	if matrix.has_launcher():
+	if launcher:
 		text(339,245,"01",SUN,2)
 	elif speaker:
 		text(339,245,"BASS",PAPER,2)
@@ -716,12 +731,12 @@ func hud():
 		text(339,245,"MELEE",PAPER,2)
 	else:
 		text(339,245,"%02d / %03d" % [w.mags[w.slot],w.reserve[w.slot]],SUN if w.mags[w.slot]<=3 else PAPER,2)
-	if not speaker and not matrix.has_launcher() and w.blast_mod[w.slot]:
+	if not speaker and not launcher and w.blast_mod[w.slot]:
 		text(435,248,"BLAST",SUN)
-	if not matrix.has_launcher() and not speaker and p.dance<=0 and w.loading>0:
+	if not launcher and not speaker and p.dance<=0 and w.loading>0:
 		center(158,"RELOADING",PAPER)
 		box(211,168,58*(1-w.loading/w.reload_duration()),2,ICE)
-	elif not matrix.has_launcher() and not speaker and p.dance<=0 and w.slot!=4 and w.mags[w.slot]==0:
+	elif not launcher and not speaker and p.dance<=0 and w.slot!=4 and w.mags[w.slot]==0:
 		center(158,"R  RELOAD" if w.reserve[w.slot]>0 else "EMPTY  /  5  BLADE",SUN)
 	if game.interaction.prompt!="":
 		var t = game.interaction.prompt
@@ -732,6 +747,8 @@ func hud():
 		center(112 if special_break else 67,game.message,SUN)
 	if matrix.active():
 		matrix.display.combat(self,matrix)
+	elif moon.active():
+		moon.display.combat(self,moon)
 	elif game.grid.arena:
 		showtime.stage_hud(self)
 	if waves.cache.visible:
@@ -740,7 +757,8 @@ func hud():
 		var dir = offset.normalized().rotated(-p.yaw)
 		var tip = Vector2(240,101)
 		draw_colored_polygon(PackedVector2Array([tip+dir*7,tip-dir*4+dir.orthogonal()*4,tip-dir*4-dir.orthogonal()*4]),SUN)
-	showtime.banner(self)
+	if not moon.active():
+		showtime.banner(self)
 
 func vignette(pain):
 	if pain<=0:

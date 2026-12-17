@@ -89,7 +89,7 @@ func build(unit):
 
 func place(game,kind):
 	if stock[kind]==0:
-		game.notice("BUY AT DEFENSE  /  3F POOL")
+		game.notice("BUY AT DEFENSE  /  LUNAR BASE" if game.grid.lunar else "BUY AT DEFENSE  /  3F POOL")
 		return
 	var p = game.player
 	var grid = game.grid
@@ -114,7 +114,7 @@ func place(game,kind):
 	unit.rotation.y = -p.yaw
 	unit.charges = DURABILITY[0]
 	build(unit)
-	var world = game.stage if grid.arena else game.club
+	var world = game.moon if grid.lunar else (game.stage if grid.arena else game.club)
 	world.add_child(unit)
 	units(game).append(unit)
 	stock[kind] -= 1

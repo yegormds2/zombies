@@ -130,12 +130,15 @@ func update(dt, grid, audio,aim=0.0,pad=null):
 	if pad!=null:
 		movement = (movement+pad.centered(pad.move)).limit_length()
 	travel(dt,grid,movement.rotated(yaw),speed,crouch,sprint)
-	ground = grid.elevation(pos.y)
+	ground = grid.floor_at(pos)
+	var low_gravity = grid.lunar and grid.outside(Vector2i(pos))
 	var jump = Input.is_physical_key_pressed(KEY_SPACE) or (pad!=null and pad.pressed(JOY_BUTTON_A))
 	if lift == 0 and jump and not crouch and sliding<=0:
 		vy = 5.2
-	vy -= dt*17
+	vy -= dt*(6.5 if low_gravity else 17.0)
 	lift = maxf(0,lift+vy*dt)
+	if grid.lunar and not low_gravity:
+		lift = minf(lift,2.1)
 	if lift == 0:
 		vy = 0
 	eye = move_toward(eye,0.72 if sliding>0 else (0.93 if crouch else 1.55),dt*7)

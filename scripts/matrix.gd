@@ -2,7 +2,7 @@ extends "res://scripts/matrix_world.gd"
 
 enum { OFF, CHOICE, OFFICE, AGENT, COPIES, GIANT, PHONE_CALL, ESCAPE }
 const BUG_GOAL = 20
-const ROCKETS = 4
+const ROCKETS = 8
 const AGENT_ART = preload("res://art/enemies/marshal.png")
 const PARK = preload("res://art/park.png")
 const BATTLES = [preload("res://art/siege.png"),preload("res://art/winter.png")]
@@ -251,7 +251,7 @@ func begin_fight(next,game):
 	game.effects.reset()
 	next_supply = 0
 	if next==AGENT:
-		spawn_agent(game,Vector2(11.5,5),1250,2.4)
+		spawn_agent(game,Vector2(11.5,5),2500,2.4)
 	elif next==COPIES:
 		# Revive as ten weaker bodies. Spawn away from the player's last shot.
 		for z in [4.0,21.0]:
@@ -259,7 +259,7 @@ func begin_fight(next,game):
 				var pos = Vector2(x,z)
 				if pos.distance_to(game.player.pos)<4.0:
 					pos.y = 12
-				spawn_agent(game,pos,155,2.04)
+				spawn_agent(game,pos,310,2.04)
 	elif next==GIANT:
 		var z = 6 if game.player.pos.y>13 else 20
 		spawn_agent(game,Vector2(11.5,z),ROCKETS,2.04)

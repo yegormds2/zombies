@@ -191,7 +191,7 @@ func trace(game,dir,slope):
 			near = t
 			target = e
 			head = top
-	if slot!=4 and game.grid.arena:
+	if slot!=4 and game.grid.arena and not game.grid.lunar:
 		var deck_distance = game.stage.deck_hit(game.cam.position,dir,slope,near)
 		if deck_distance<near:
 			var impact = Vector3(pos.x+dir.x*deck_distance,game.cam.position.y+slope*deck_distance,pos.y+dir.y*deck_distance)

@@ -91,6 +91,7 @@ var links = {}
 var goal = Vector2i(-1,-1)
 
 var arena = false
+var lunar = false
 
 func _init(rows=ROWS):
 	arena = rows!=ROWS
@@ -127,8 +128,11 @@ func elevation(z):
 func outside(tile):
 	return arena or tile.y>=56 or (tile.x>=25 and tile.y>=8 and tile.y<=18)
 
+func floor_at(pos):
+	return elevation(pos.y)
+
 func at(pos,offset=0.0):
-	return Vector3(pos.x,elevation(pos.y)+offset,pos.y)
+	return Vector3(pos.x,floor_at(pos)+offset,pos.y)
 
 
 func center(p):
@@ -184,8 +188,8 @@ func wall(pos, dir, limit, altitude=INF, slope=0.0):
 		var t = minf(limit,minf(tx,ty))
 		if altitude != INF:
 			# On each tile the floor and ceiling are linear in ray distance.
-			var h0 = altitude+slope*previous-elevation(pos.y+dir.y*previous)
-			var h1 = altitude+slope*t-elevation(pos.y+dir.y*t)
+			var h0 = altitude+slope*previous-floor_at(pos+dir*previous)
+			var h1 = altitude+slope*t-floor_at(pos+dir*t)
 			if h1<0:
 				return previous+(t-previous)*clampf(h0/(h0-h1),0,1) if h0>0 else previous
 			if not outside(tile):

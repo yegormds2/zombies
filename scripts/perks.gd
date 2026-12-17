@@ -57,7 +57,7 @@ func tick(dt,game):
 	for enemy in game.pool.live:
 		var offset = origin-enemy.pos
 		var dist = offset.length()
-		if dist<nearest and enemy.can_touch(game,offset,dist):
+		if enemy.kind!=enemy.OCTOPUS and dist<nearest and enemy.can_touch(game,offset,dist):
 			victim = enemy
 			nearest = dist
 	if victim==null:

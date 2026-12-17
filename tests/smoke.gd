@@ -23,6 +23,7 @@ func run(game):
 	large_wave(game)
 	encore(game)
 	await matrix_routes(game)
+	await moon_route(game)
 	powerup_drops(game)
 	await perk_bar(game)
 	survival(game)
@@ -1302,13 +1303,10 @@ func encore(game):
 	check(game.grid==home and game.club.visible and not stage.visible and w.rest==9,"return to club")
 	check(p.pos==Vector2(12.5,38.5) and p.ground==4 and p.yaw==1.2,"return to same floor and direction")
 	check(game.perks.owned[4] and not game.club.gates.E.visible and p.hp==65,"return retains perks, gates and damage")
-	check(game.mode=="encore","victory pauses at decision")
-	game._physics_process(15)
-	check(w.wave==10 and w.rest==9,"decision freezes wave timer")
-	game.ui.activate(1)
+	check(game.mode=="play","wave 10 continues without final menu")
 	w.update(9.1,game,10)
 	check(game.mode=="play" and w.wave==11 and pool.live.size()==1 and w.pending==37,"normal waves resume")
-	w.wave = 10
+	w.wave = 20
 	var runs_before = game.save.stat(game.save.difficulty,"runs")
 	game.menu("encore")
 	game.ui.index = 1
@@ -1450,6 +1448,7 @@ func matrix_routes(game):
 	game._physics_process(dt)
 	check(m.state==m.AGENT and game.pool.live.size()==1,"red avenue")
 	var hp = game.pool.live[0].hp
+	check(hp==roundi(2500*game.pool.health_percent/100.0) and m.ROCKETS==8,"double Matrix boss health")
 	for phase in [m.AGENT,m.COPIES]:
 		game._physics_process(dt)
 		check(game.pickups.cases.any(func(item): return item.sprite.visible),"street ammo")
@@ -1457,10 +1456,10 @@ func matrix_routes(game):
 		var targets = game.pool.live.duplicate()
 		for enemy in targets:
 			if phase==m.COPIES:
-				check(enemy.hp<hp,"weaker copies")
+				check(enemy.hp==roundi(310*game.pool.health_percent/100.0) and enemy.hp<hp,"double copy HP")
 			p.pos = enemy.pos+Vector2.DOWN*1.1
 			p.camera(game.cam)
-			for shot in 100:
+			for shot in 130:
 				if enemy.hp<=0:
 					break
 				game.weapon.trace(game,Vector2.UP,0)
@@ -1768,3 +1767,167 @@ func difficulty_modes(game):
 		check(saved.stat(i,"score")==[123,1000,2000][i] and saved.stat(i,"wave")==i+1,"records separated")
 	game.save.choose(0)
 	game.menu("main")
+
+func moon_route(game):
+	game.start()
+	var m = game.moon
+	var w = game.waves
+	var p = game.player
+	var club = game.grid
+	var origin = p.pos
+	w.wave = 19
+	w.rest = 0.1
+	w.update(0.11,game,10)
+	check(m.state==m.WATCH and p.ground==8 and club.clear_at(p.pos,0.22),"roof")
+	m.tick(9.95,game,10)
+	check(m.state==m.WATCH,"manual aim window")
+	m.tick(1.1,game,10)
+	check(m.state==m.FLIGHT and not game.club.visible,"auto launch")
+	m.tick(9.95,game,10)
+	m.camera(game)
+	check(m.state==m.FLIGHT,"ten second flight")
+	m.tick(0.06,game,10)
+	m.tick(3,game,10)
+	m.camera(game)
+	check(m.state==m.LAND and m.flag.visible and game.pool.live.is_empty(),"flag before combat")
+	m.tick(1.1,game,10)
+	var grid = game.grid
+	check(grid.lunar and grid.arena and grid.costs.size()==grid.cells.size(),"base reachable")
+	check(grid.floor_at(grid.CORE)==4 and grid.floor_at(grid.BOMB)==0 and grid.safe(grid.SAFE),"lunar elevations")
+	game.money.points = 50000
+	p.pos = Vector2(28.5,12.5)
+	p.yaw = 0
+	game.interact(false)
+	check(game.mode=="perks","alien trader opens perk menu")
+	game.back()
+	p.pos = Vector2(33.5,29.5)
+	p.yaw = PI
+	game.weapon.reserve[0] = 0
+	game.interact(false)
+	check(game.weapon.reserve[0]>0,"ammo in base")
+	p.pos = grid.PAD
+	p.yaw = 0
+	game.defense.buy(game,0)
+	game.defense.place(game,0)
+	check(game.defense.arena_units.size()==1,"lunar turret")
+	p.vy = 5.2
+	p.update(0.1,grid,game.audio)
+	var outdoors = p.lift
+	p.lift = 0
+	p.vy = 5.2
+	p.pos = grid.CORE
+	p.update(0.1,grid,game.audio)
+	check(outdoors>p.lift and p.ground==4,"gravity only outside")
+	p.pos = grid.PAD
+	p.lift = 0
+	p.ground = 0
+	p.vy = 0
+	for wave in [m.BLASTERS,m.SABERS,m.HOUNDS,m.MIXED]:
+		var counts = [0,0,0]
+		for step in 40:
+			if m.state!=wave:
+				break
+			w.update(2.6,game,10)
+			if not game.pool.live.is_empty():
+				var e = game.pool.live.front()
+				counts[e.kind-8] += 1
+				game.pool.update(0.02,game,false)
+				game.hit_enemy(e,100000)
+		for i in 3:
+			check(counts[i]==(10 if wave==m.MIXED or i==wave-m.BLASTERS else 0),"lunar enemy waves")
+	check(m.state==m.DROP and grid.outside(Vector2i(grid.BOMB)),"bomb falls outside")
+	m.tick(2.2,game,10)
+	game.interact(false)
+	check(m.state==m.DROP,"no remote pickup")
+	p.pos = grid.BOMB
+	game.interact(false)
+	check(m.state==m.PLANT,"take bomb")
+	p.pos = grid.CORE
+	game.interact(false)
+	check(m.state==m.RUN and not grid.safe(p.pos),"countdown")
+	p.pos = grid.SAFE
+	m.tick(m.FUSE,game,10)
+	check(m.state==m.RUINS and not grid.intact and not grid.opened and not m.base.visible,"base detonates")
+	check(game.defense.arena_units.is_empty(),"destroy lunar defenses")
+	m.tick(2,game,10)
+	p.pos = grid.MAP
+	game.interact(false)
+	check(grid.opened and grid.costs.has(Vector2i(grid.DJ)) and m.state==m.SEARCH,"unlock crater")
+	p.pos = grid.DJ+Vector2.DOWN*3
+	game._physics_process(0.02)
+	check(m.state==m.UFO and m.cage.visible,"approach DJ")
+	m.tick(2.5,game,10)
+	m.fire_plasma(game)
+	m.update_plasma(4,game)
+	check(p.hp<p.max_hp,"plasma hit")
+	p.hp = p.max_hp
+	p.pain = 0
+	m.fire_plasma(game)
+	p.pos = m.DROP_POINT+Vector2.LEFT*9
+	m.update_plasma(4,game)
+	check(p.hp==p.max_hp,"escape plasma area")
+	m.drop_squad(2,game,10)
+	check(game.pool.live.size()==3,"beam squad")
+	var raider = game.pool.live[0]
+	raider.pos = grid.DJ
+	raider.attack = 0
+	game.pool.update(0.02,game,false)
+	check(m.dj_hp<m.DJ_MAX,"DJ takes damage")
+	p.pos = m.DROP_POINT
+	m.tick(0.1,game,10)
+	check(m.loaded,"pick up single charge")
+	aim_at(game,game.grid.at(p.pos+Vector2.DOWN*5,1))
+	m.fire(game)
+	check(not m.loaded and m.hits==m.HITS,"miss consumes charge")
+	for i in m.HITS:
+		m.tick(3.2,game,10)
+		p.hp = p.max_hp
+		aim_at(game,m.saucer.position)
+		m.fire(game)
+		check(not m.loaded and m.hits==m.HITS-i-1,"hit UFO")
+	check(m.state==m.CRASH,"crash")
+	m.tick(2.8,game,10)
+	check(m.state==m.OCTOPUS and game.pool.live.size()==1,"octopus emerges")
+	var boss = m.octo
+	p.pos = boss.pos+Vector2.DOWN*3
+	p.camera(game.cam)
+	game.weapon.trace(game,Vector2.UP,0)
+	check(boss.hp<boss.max_hp,"standard guns damage octopus")
+	game.hit_enemy(boss,100000)
+	m.tick(0.1,game,10)
+	check(m.state==m.KEY,"key drops")
+	p.pos = grid.DJ
+	game.interact(false)
+	check(m.state==m.ESCORT and not m.cage.visible,"key opens cage")
+	p.pos = grid.SHIP
+	grid.rebuild(p.pos)
+	for i in 420:
+		m.tick(1.0/60,game,10)
+	check(m.dj.position.distance_to(m.craft.position)<4.8,"DJ follows")
+	game.interact(false)
+	check(m.state==m.LIFTOFF,"board together")
+	w.update(4,game,10)
+	w.update(10.1,game,10)
+	m.camera(game)
+	check(m.state==m.FINALE and game.mode=="play","ending before decision")
+	w.update(7.3,game,10)
+	check(game.mode=="encore" and w.rest==9 and game.grid==club and p.pos==origin,"final choice")
+	game._physics_process(15)
+	check(w.rest==9,"decision freezes clock")
+	game.ui.activate(1)
+	w.update(9.1,game,10)
+	check(game.mode=="play" and w.wave==21 and w.species(0.78)==8 and w.species(0.87)==9 and w.species(0.99)==10,"arcade enemies")
+	game.start()
+	game.waves.wave = 19
+	game.waves.update(5,game,10)
+	aim_at(game,game.cam.position+m.MOON_DIR)
+	m.tick(0.1,game,10)
+	check(m.state==m.FLIGHT,"manual launch")
+	m.touchdown(game)
+	m.phase(m.RUN,game)
+	game.player.pos = m.land.CORE
+	m.tick(m.FUSE+1,game,10)
+	check(game.player.hp==0,"blast danger")
+	game.start()
+	check(not game.grid.lunar and not m.active() and game.cam.far==44,"restart from lunar mission")
+	await game.get_tree().process_frame

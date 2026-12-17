@@ -135,7 +135,7 @@ func teleport(game,pos,yaw,pitch):
 	var p = game.player
 	p.pos = pos
 	p.cancel_slide()
-	p.ground = game.grid.elevation(pos.y)
+	p.ground = game.grid.floor_at(pos)
 	p.yaw = yaw
 	p.pitch = pitch
 	p.velocity = Vector2.ZERO

@@ -7,6 +7,7 @@ const ANNOUNCEMENTS = {
 	10:["DEAD AIR","intro_boss"],
 	11:["DRAGON TIME","intro_dragons"],
 	15:["ENTER THE MATRIX","intro_matrix"],
+	20:["TIME TO LAUNCH","intro_launch"],
 	80:["HEX ENCORE","intro_mages"],
 }
 const BREAK = 9.0
@@ -58,7 +59,7 @@ func encounter():
 	return -1
 
 func count_for(round_no):
-	if round_no in [10,15]:
+	if round_no in [10,15,20]:
 		return 0
 	if round_no>=31:
 		return 155+3*(round_no-31)
@@ -73,6 +74,8 @@ func ingress():
 	return 0
 
 func species(roll):
+	if wave>20 and wave!=80 and roll>=0.76:
+		return preload("res://scripts/enemy.gd").BLASTER+mini(2,int((roll-0.76)/0.08))
 	if wave==11:
 		return 7
 	if wave==5:
@@ -105,7 +108,7 @@ func complete(game):
 	cache.hide()
 	game.wave_transition()
 	var cash = game.money.reward_wave(wave)
-	var bonus = {10:2000,15:5000}.get(wave,0)
+	var bonus = {10:2000,15:5000,20:10000}.get(wave,0)
 	game.money.points += bonus
 	if bonus>0:
 		game.notice("WAVE CLEAR +$%d   /   BOSS BONUS +$%d" % [cash,bonus])
@@ -131,6 +134,9 @@ func update(dt,game,cap):
 		if wave==10:
 			game.stage.enter(game)
 			return
+		if wave==20:
+			game.moon.enter(game)
+			return
 		if wave==15:
 			game.matrix.enter(game)
 			return
@@ -151,6 +157,10 @@ func update(dt,game,cap):
 		elapsed += dt
 	if wave==10:
 		if game.stage.tick(dt,game,cap):
+			complete(game)
+		return
+	if wave==20:
+		if game.moon.tick(dt,game,cap):
 			complete(game)
 			game.menu("encore")
 		return

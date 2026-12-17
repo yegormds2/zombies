@@ -216,7 +216,7 @@ func detonate(grenade: Grenade,game) -> void:
 	game.audio.play("flare")
 	var targets = blast_targets(origin,game,BLAST_RADIUS)
 	for enemy in targets:
-		if enemy.kind==enemy.BOSS:
+		if enemy.kind in [enemy.BOSS,enemy.OCTOPUS]:
 			var damage = mini(enemy.hp-1,roundi(lerpf(125,40,targets[enemy]/BLAST_RADIUS)))
 			if damage>0:
 				game.hit_enemy(enemy,damage)
@@ -310,7 +310,7 @@ func slide_fire(dt,game,immortal):
 			game.audio.play("flare",0.72)
 			if not immortal:
 				for e in blast_targets(at+Vector3.UP*0.74,game,1.05):
-					if e.kind!=e.BOSS:
+					if e.kind not in [e.BOSS,e.OCTOPUS]:
 						game.hit_enemy(e,e.hp)
 	update_blast(slide_blast,dt,1.05)
 	if slide_blast.blast>0:

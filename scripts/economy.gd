@@ -13,8 +13,8 @@ const GRENADE = "GRENADE"
 const GRENADE_PRICE = 500
 # Clubgoer, runner, bouncer, mage, spider, fan, DJ. Keep the original
 # scoring scale so existing local records are still comparable.
-const KILL_CASH = [25,30,50,45,20,10,750,40]
-const KILL_SCORE = [100,125,190,170,85,120,2500,155]
+const KILL_CASH = [25,30,50,45,20,10,750,40,55,55,35,1800]
+const KILL_SCORE = [100,125,190,170,85,120,2500,155,195,190,145,6000]
 const HEAD_CASH = 10
 var points = 250
 var score = 0

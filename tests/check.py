@@ -38,7 +38,7 @@ for state in product([False,True],repeat=len(gates)):
 caps = (10,16,25,30,40,50,60,75,90)
 for cap in caps:
     for wave in range(1,101):
-        if wave in (10,15):
+        if wave in (10,15,20):
             continue  # Boss encounters have their own queues.
         pending=total=5+3*wave if wave<=30 else 155+3*(wave-31)
         limit=min(cap,{8:6,11:9}.get(wave,90))
@@ -52,7 +52,7 @@ for cap in caps:
             active-=deaths
             killed+=deaths
         assert active==pending==0
-print(f'{2**len(gates)} gate combinations and {98*len(caps)} wave queue simulations passed')
+print(f'{2**len(gates)} gate combinations and {97*len(caps)} wave queue simulations passed')
 
 # Check packaged resources and image cell boundaries without Pillow or imports.
 import struct
