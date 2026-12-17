@@ -16,6 +16,7 @@ const HEALTH_BAR_FRAME_HEIGHT = 5
 var free_list = []
 var live = []
 var fading = []
+var health_percent = 100
 var serial = 0
 var group = 0
 var shadows = MultiMesh.new()
@@ -76,7 +77,7 @@ func spawn(at,kind,wave,ground=0.0):
 		recycle(fading.pop_back())
 	var e = free_list.pop_back()
 	serial += 1
-	e.wake(at,kind,wave,serial)
+	e.wake(at,kind,wave,serial,health_percent)
 	e.ground = ground
 	live.append(e)
 	e.sprite.texture = ENEMY_TEXTURES[kind]

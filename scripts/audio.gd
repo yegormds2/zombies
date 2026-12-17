@@ -43,6 +43,10 @@ func setup():
 	output_latency = AudioServer.get_output_latency()
 	for key in ["0","1","2","3","4","load","click","step","pain","buy","wave","wave_clear","kill","hex","flare","bite","supply","note","vinyl","pop","warp","bass_blast"]:
 		samples[key] = load("res://sound/"+key+".ogg")
+	for slot in 5:
+		for tier in range(1,4):
+			var key = "mod_%d_%d" % [slot,tier]
+			samples[key] = load("res://sound/"+key+".ogg")
 	for key in CALLS:
 		var call_voice = voice()
 		call_voice.stream = load("res://sound/"+key+".ogg")

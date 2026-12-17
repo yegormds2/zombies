@@ -1,30 +1,34 @@
 extends RefCounted
 
-const FILE = "user://club.cfg"
+const Difficulty = preload("res://scripts/difficulty.gd")
+# Existing records belong to Easy.
+const SECTIONS = ["record","record_normal","record_hard"]
+var path = "user://club.cfg"
 var cfg = ConfigFile.new()
-var best = 0
-var wave = 0
-var kills = 0
-var runs = 0
+var difficulty = 0
 
 func _init():
-	if cfg.load(FILE) == OK:
-		best = cfg.get_value("record","score",0)
-		wave = cfg.get_value("record","wave",0)
-		kills = cfg.get_value("record","kills",0)
-		runs = cfg.get_value("record","runs",0)
+	if "--smoke" in OS.get_cmdline_user_args():
+		path = "user://smoke.cfg"
+	if cfg.load(path) == OK:
+		difficulty = clampi(cfg.get_value("settings","difficulty",0),0,Difficulty.NAMES.size()-1)
+
+func choose(level):
+	difficulty = level
+	cfg.set_value("settings","difficulty",level)
+	flush()
+
+func stat(level,key):
+	return cfg.get_value(SECTIONS[level],key,0)
 
 func record(bank,round_no):
-	runs += 1
-	best = maxi(best,bank.score)
-	wave = maxi(wave,round_no)
-	kills += bank.kills
-	cfg.set_value("record","score",best)
-	cfg.set_value("record","wave",wave)
-	cfg.set_value("record","kills",kills)
-	cfg.set_value("record","runs",runs)
+	var section = SECTIONS[difficulty]
+	cfg.set_value(section,"score",maxi(stat(difficulty,"score"),bank.score))
+	cfg.set_value(section,"wave",maxi(stat(difficulty,"wave"),round_no))
+	cfg.set_value(section,"kills",stat(difficulty,"kills")+bank.kills)
+	cfg.set_value(section,"runs",stat(difficulty,"runs")+1)
 	flush()
 
 func flush():
-	if cfg.save(FILE) != OK:
+	if cfg.save(path) != OK:
 		push_warning("Could not save settings or records")

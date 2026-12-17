@@ -68,7 +68,7 @@ func hurt(amount):
 	pain = 0.48
 	return true
 
-func update(dt, grid, audio,aim=0.0):
+func update(dt, grid, audio,aim=0.0,pad=null):
 	recover(dt)
 	pain = maxf(0,pain-dt)
 	venom = maxf(0,venom-dt)
@@ -84,16 +84,21 @@ func update(dt, grid, audio,aim=0.0):
 		bob = 0
 		eye = 1.55
 		return
-	var crouch = Input.is_physical_key_pressed(KEY_CTRL)
-	var speed = 2.35 if crouch else (6.55 if Input.is_physical_key_pressed(KEY_SHIFT) else 4.35)
+	var crouch = Input.is_physical_key_pressed(KEY_CTRL) or (pad!=null and pad.pressed(JOY_BUTTON_B))
+	var sprint = Input.is_physical_key_pressed(KEY_SHIFT) or (pad!=null and pad.pressed(JOY_BUTTON_LEFT_STICK))
+	var speed = 2.35 if crouch else (6.55 if sprint else 4.35)
 	speed = lerpf(speed,minf(speed,3.2),aim)*speed_factor
 	speed *= 1.0-0.18*minf(1.0,venom/0.25)
 	var x = int(Input.is_physical_key_pressed(KEY_D))-int(Input.is_physical_key_pressed(KEY_A))
 	var y = int(Input.is_physical_key_pressed(KEY_S))-int(Input.is_physical_key_pressed(KEY_W))
-	velocity = velocity.move_toward(Vector2(x,y).normalized().rotated(yaw)*speed,dt*48)
+	var movement = Vector2(x,y).normalized()
+	if pad!=null:
+		movement = (movement+pad.centered(pad.move)).limit_length()
+	velocity = velocity.move_toward(movement.rotated(yaw)*speed,dt*48)
 	pos = grid.slide(pos,velocity*dt,0.23)
 	ground = grid.elevation(pos.y)
-	if lift == 0 and Input.is_physical_key_pressed(KEY_SPACE) and not crouch:
+	var jump = Input.is_physical_key_pressed(KEY_SPACE) or (pad!=null and pad.pressed(JOY_BUTTON_A))
+	if lift == 0 and jump and not crouch:
 		vy = 5.2
 	vy -= dt*17
 	lift = maxf(0,lift+vy*dt)

@@ -8,11 +8,13 @@ func check(ok,label):
 		push_error("FAIL  "+label)
 
 func run(game):
+	await difficulty_modes(game)
 	music_transitions(game)
 	wave_music(game)
 	special_wave_music(game)
 	club_sound(game)
 	progression(game)
+	xbox_controls(game)
 	wave_scenarios(game)
 	encore(game)
 	powerup_drops(game)
@@ -21,6 +23,7 @@ func run(game):
 	grenades(game)
 	blast_mod(game)
 	ammo_upgrades(game)
+	weapon_mod_feedback(game)
 	game.start()
 	var grid = game.grid
 	var w = game.weapon
@@ -493,6 +496,30 @@ func ammo_upgrades(game):
 	game.start()
 	check(game.weapon.mag_limit(0)==12 and game.weapon.reserve_limit(2)==192,"restart resets capacities")
 
+func weapon_mod_feedback(game):
+	game.start()
+	var w = game.weapon
+	game.audio.volume(5,8)
+	game.money.points = 100000
+	for slot in w.owned.size():
+		w.owned[slot] = true
+		w.select(slot)
+		for tier in range(4):
+			if tier>0:
+				game.money.purchase("U",game)
+			w.tick(2.0,game.audio)
+			var voice = game.audio.voices[game.audio.cursor]
+			var trail = game.effects.trails[game.effects.cursor]
+			var key = str(slot) if tier==0 else "mod_%d_%d" % [slot,tier]
+			w.fire(game)
+			check(voice.playing and voice.stream==game.audio.samples[key],"attack uses the current MOD sound")
+			if slot!=4:
+				var color = w.STOCK_COLORS[slot] if tier==0 else w.MOD_COLORS[tier-1]
+				check(trail.age==0 and trail.color==color,"tracer stores its weapon's MOD color")
+	game.audio.volume(game.settings.values[9],game.settings.values[10])
+	game.start()
+	check(game.weapon.shot_sound()=="0","restart restores stock attack sound")
+
 func blast_mod(game):
 	game.start()
 	var w = game.weapon
@@ -593,11 +620,7 @@ func grenades(game):
 	game.money.points = 500
 	for i in 4:
 		station_key(game,KEY_F)
-	check(w.grenades==3 and game.money.points==320 and game.money.spent==180,"grenade stock shared across stations")
-	check(game.money.grenade_issue(w,game.waves.wave)!="","stock limit visible")
-	game.waves.wave += 1
-	station_key(game,KEY_F)
-	check(w.grenades==4 and game.money.points==230 and game.money.spent==270,"grenade stock refreshes at next wave")
+	check(w.grenades==4 and game.money.points==230 and game.money.spent==270,"buy three grenades in the same wave, capped by capacity")
 	w.select(0)
 	w.reserve[0] = 1
 	station_key(game,KEY_E)
@@ -860,7 +883,13 @@ func encore(game):
 				return
 			seen[pool.live[0].kind] = true
 			pool.reset()
-		check(seen.has(4)==(n>=5 and n not in [8,80]),"spider unlock wave "+str(n))
+		if n==6:
+			# The scripted opening replaces the guaranteed spider slot.
+			w.pending = w.count_for(n)-6
+			check(w.species(0.2)==4,"spiders eligible after wave 6 opening")
+			w.pending = 0
+		else:
+			check(seen.has(4)==(n>=5 and n not in [8,80]),"spider unlock wave "+str(n))
 		check(seen.has(3)==(n>=8),"mage unlock wave "+str(n))
 		if n in [5,8,80]:
 			check(seen.size()==1 and w.ANNOUNCEMENTS.has(n),"exclusive wave "+str(n))
@@ -988,12 +1017,12 @@ func encore(game):
 	w.update(9.1,game,10)
 	check(game.mode=="play" and w.wave==11 and pool.live.size()==1 and w.pending==37,"normal waves resume")
 	w.wave = 10
-	var runs_before = game.save.runs
+	var runs_before = game.save.stat(game.save.difficulty,"runs")
 	game.menu("encore")
 	game.ui.index = 1
 	game.ui.activate(1)
 	game.finish_run()
-	check(game.mode=="cleared" and game.save.runs==runs_before+1,"bank score closes the run exactly once")
+	check(game.mode=="cleared" and game.save.stat(game.save.difficulty,"runs")==runs_before+1,"bank score closes the run exactly once")
 	game.start()
 	game.waves.wave = 9
 	game.waves.update(4.1,game,10)
@@ -1087,3 +1116,112 @@ func wave_scenarios(game):
 	game.weapon.reserve[0] = 0
 	w.update(0.02,game,10)
 	check(not w.cache.visible and game.money.points==500 and game.weapon.reserve[0]==24,"cache rewards once on pickup")
+
+func pad_axis(game,axis,value):
+	var event = InputEventJoypadMotion.new()
+	event.device = 7
+	event.axis = axis
+	event.axis_value = value
+	game._input(event)
+
+func pad_press(game,button):
+	var event = InputEventJoypadButton.new()
+	event.device = 7
+	event.button_index = button
+	event.pressed = true
+	game._input(event)
+	event.pressed = false
+	game._input(event)
+
+func xbox_controls(game):
+	game.menu("main")
+	pad_press(game,JOY_BUTTON_DPAD_DOWN)
+	check(game.ui.index==1,"d-pad navigates menus")
+	pad_axis(game,JOY_AXIS_LEFT_Y,-0.8)
+	check(game.ui.index==0,"left stick navigates menus")
+	pad_axis(game,JOY_AXIS_LEFT_Y,0)
+	pad_press(game,JOY_BUTTON_A)
+	check(game.mode=="difficulty","A opens difficulty")
+	pad_press(game,JOY_BUTTON_B)
+	check(game.mode=="main","B cancels difficulty")
+	pad_press(game,JOY_BUTTON_A)
+	pad_press(game,JOY_BUTTON_A)
+	check(game.mode=="play","A confirms difficulty")
+	var p = game.player
+	pad_axis(game,JOY_AXIS_LEFT_Y,-0.7)
+	game._physics_process(0.05)
+	check(p.pos.y<game.grid.start.y and p.velocity.length()<4.35,"analog movement")
+	pad_axis(game,JOY_AXIS_LEFT_Y,0)
+	pad_axis(game,JOY_AXIS_RIGHT_X,0.09)
+	game._physics_process(0.05)
+	check(p.yaw==0,"right stick deadzone")
+	pad_axis(game,JOY_AXIS_RIGHT_X,0.7)
+	game._physics_process(0.05)
+	check(p.yaw>0,"right stick looks")
+	pad_axis(game,JOY_AXIS_RIGHT_X,0)
+	pad_axis(game,JOY_AXIS_TRIGGER_LEFT,0.9)
+	pad_axis(game,JOY_AXIS_TRIGGER_RIGHT,0.9)
+	game._physics_process(0.12)
+	check(game.weapon.aim>0 and game.weapon.mags[0]==11,"LT aims and RT fires")
+	pad_press(game,JOY_BUTTON_START)
+	pad_press(game,JOY_BUTTON_B)
+	game._physics_process(0.4)
+	check(game.mode=="play" and game.weapon.aim==0 and game.weapon.mags[0]==11,"held triggers require a new press after pause")
+	pad_axis(game,JOY_AXIS_TRIGGER_RIGHT,0)
+	pad_axis(game,JOY_AXIS_TRIGGER_RIGHT,1)
+	game._physics_process(0.1)
+	check(game.weapon.mags[0]==10,"fresh RT press works")
+	game._pad_connection(7,false)
+	check(game.pad.move==Vector2.ZERO and not game.pad.armed[1],"disconnect releases controls")
+	p.pos = Vector2(15.5,15.5)
+	p.yaw = 0
+	p.pitch = 0
+	p.kick = 0
+	p.camera(game.cam)
+	game.pool.spawn(Vector2(15.7,11.5),2,1)
+	var turn = Vector2(0.01,0)
+	check(game.pad.assist_delta(game,turn,2).x<turn.x,"stick slows near visible enemy")
+	check(game.pad.assist_delta(game,-turn,2)==-turn,"no drag when turning away")
+	game.weapon.aim = 0.8
+	check(game.pad.assist_delta(game,turn,2).y>0,"ADS adds bounded correction toward the body")
+	game.pool.reset()
+	game.pool.spawn(Vector2(15.7,8.5),2,1)
+	check(game.pad.assist_delta(game,turn,2)==turn,"wall blocks aim assist")
+	game.start()
+
+func difficulty_modes(game):
+	game.save.cfg.clear()
+	game.save.cfg.set_value("record","score",123)
+	game.save.difficulty = 0
+	for i in 3:
+		game.menu("main")
+		game.ui.keypress(KEY_ENTER)
+		check(game.mode=="difficulty" and game.ui.index==maxi(0,i-1),"last difficulty selected")
+		await game.get_tree().process_frame
+		if i>0:
+			game.ui.keypress(KEY_DOWN)
+		game.ui.keypress(KEY_ENTER)
+		check(game.mode=="play" and game.save.difficulty==i,"difficulty confirmed")
+		game.pool.spawn(game.player.pos,0,1)
+		game.pool.spawn(game.player.pos,0,9)
+		game.pool.spawn(game.player.pos,6,10)
+		check(game.pool.live[0].hp==[66,83,99][i],"starting HP")
+		check(game.pool.live[1].max_hp==[129,161,194][i],"wave HP before difficulty")
+		check(game.pool.live[2].hp==[13500,16875,20250][i],"boss HP")
+		game.damage(18,game.player.pos,0)
+		check(game.player.hp==100-[18,22,25][i],"scaled contact")
+		game.menu("pause")
+		game.ui.index = 3
+		game.ui.activate(1)
+		game.damage(23,game.player.pos,6)
+		check(game.player.hp==100-[23,28,32][i],"scaled vinyl after restart")
+		game.money.score = i*1000
+		game.save.record(game.money,i+1)
+	game.menu("stats")
+	await game.get_tree().process_frame
+	var saved = game.Save.new()
+	check(saved.difficulty==2,"difficulty persisted")
+	for i in 3:
+		check(saved.stat(i,"score")==[123,1000,2000][i] and saved.stat(i,"wave")==i+1,"records separated")
+	game.save.choose(0)
+	game.menu("main")

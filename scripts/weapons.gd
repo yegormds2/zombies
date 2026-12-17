@@ -4,6 +4,8 @@ const NAMES = ["LUX / PISTOL","TIDAL / SHOTGUN","STATIC / SMG","ORBIT / RIFLE","
 const CAP = [12,6,32,20,0]
 const MAX_LEVEL = 3
 const SPARE_MAGS = 6
+const STOCK_COLORS = [Color("4ffaff"), Color("ffad39"), Color("ff3185"), Color("afff52"), Color("4ffaff")]
+const MOD_COLORS = [Color("b883ff"), Color("ff6550"), Color("a0ffe5")]
 const DAMAGE = [35,19,22,62,82]
 const SPREAD = [0.008,0.099,0.031,0.003,0.0]
 const DELAY = [0.235,0.78,0.083,0.172,0.49]
@@ -126,6 +128,12 @@ func tick(dt,audio):
 			reserve[slot] -= n
 			audio.play("click")
 
+func accent():
+	return STOCK_COLORS[slot] if level[slot]==0 else MOD_COLORS[level[slot]-1]
+
+func shot_sound():
+	return str(slot) if level[slot]==0 else "mod_%d_%d" % [slot,level[slot]]
+
 func fire(game):
 	if cooldown > 0 or loading > 0 or swap > 0:
 		return
@@ -141,7 +149,7 @@ func fire(game):
 		mags[slot] -= 1
 	cooldown = DELAY[slot]
 	blast = 0.19 if slot == 4 else 0.1
-	game.audio.play(str(slot))
+	game.audio.play(shot_sound())
 	var p = game.player
 	crit = false
 	var spread = spread_for(p)
@@ -187,13 +195,13 @@ func trace(game,dir,slope):
 		var deck_distance = game.stage.deck_hit(game.cam.position,dir,slope,near)
 		if deck_distance<near:
 			var impact = Vector3(pos.x+dir.x*deck_distance,game.cam.position.y+slope*deck_distance,pos.y+dir.y*deck_distance)
-			game.effects.shot(game.ui.muzzle(),impact,slot)
+			game.effects.shot(game.ui.muzzle(),impact,slot,accent())
 			hit = 0.14
 			game.stage.interrupt(game)
 			return
 	if slot!=4:
 		var impact = Vector3(pos.x+dir.x*near,game.cam.position.y+slope*near,pos.y+dir.y*near)
-		game.effects.shot(game.ui.muzzle(),impact,slot)
+		game.effects.shot(game.ui.muzzle(),impact,slot,accent())
 	if target != null:
 		hit = 0.14
 		crit = crit or head

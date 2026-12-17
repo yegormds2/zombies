@@ -1,5 +1,6 @@
 extends Node
 
+const Difficulty = preload("res://scripts/difficulty.gd")
 const Grid = preload("res://scripts/grid.gd")
 const Player = preload("res://scripts/player.gd")
 const Weapons = preload("res://scripts/weapons.gd")
@@ -42,6 +43,8 @@ var message = ""
 var timer = 0.0
 var bench
 var auto_bench = false
+var pad = preload("res://scripts/gamepad.gd").new()
+var mouse_aim = false
 var exiting = false
 var trigger = false
 var grenade_trigger = false
@@ -51,6 +54,7 @@ var sparks = []
 var spark_cursor = 0
 
 func _ready():
+	Input.joy_connection_changed.connect(_pad_connection)
 	get_window().min_size = Vector2i(640,360)
 	add_child(view)
 	view.own_world_3d = true
@@ -117,7 +121,7 @@ func make_sparks():
 		sparks.append([node,Vector3.ZERO,0.0])
 
 func damage(amount,origin,kind):
-	if not player.hurt(amount):
+	if not player.hurt(roundi(amount*Difficulty.DAMAGE[save.difficulty]/100.0)):
 		return
 	player.source = origin
 	var side = (origin-player.pos).rotated(-player.yaw).x
@@ -165,6 +169,8 @@ func wave_transition():
 	club.dj.sync(audio)
 
 func release_controls():
+	pad.cancel()
+	mouse_aim = false
 	trigger = false
 	grenade_trigger = false
 	held = false
@@ -174,7 +180,7 @@ func release_controls():
 func menu(next):
 	mode = next
 	update_music()
-	ui.index = 0
+	ui.index = save.difficulty if mode=="difficulty" else 0
 	if weapon!=null:
 		release_controls()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if mode=="play" else Input.MOUSE_MODE_VISIBLE
@@ -187,6 +193,7 @@ func start(test=false):
 	stage.reset(self)
 	bonuses.reset()
 	pool.reset()
+	pool.health_percent = 100 if test else Difficulty.HEALTH[save.difficulty]
 	effects.reset()
 	pickups.reset()
 	for spark in sparks:
@@ -242,28 +249,72 @@ func shutdown(code=0):
 		await get_tree().process_frame
 	get_tree().quit(code)
 
+func _pad_connection(device,connected):
+	if not connected:
+		pad.disconnect_pad(device)
+
+func back():
+	match mode:
+		"play": menu("pause")
+		"pause","perks": menu("play")
+		"settings","stats","guide","difficulty": menu(back_to)
+		"benchmark","results","over","cleared":
+			auto_bench = false
+			menu("main")
+
+func interact(secondary):
+	interaction.scan(self)
+	if interaction.code=="perks":
+		if not secondary:
+			menu("perks")
+	elif interaction.code!="":
+		money.purchase(interaction.code,self,secondary)
+
+func pad_button(button):
+	if button==JOY_BUTTON_START or (button==JOY_BUTTON_B and mode!="play"):
+		back()
+		return
+	if mode!="play":
+		match button:
+			JOY_BUTTON_A: ui.keypress(KEY_ENTER)
+			JOY_BUTTON_DPAD_UP: ui.keypress(KEY_UP)
+			JOY_BUTTON_DPAD_DOWN: ui.keypress(KEY_DOWN)
+			JOY_BUTTON_DPAD_LEFT: ui.keypress(KEY_LEFT)
+			JOY_BUTTON_DPAD_RIGHT: ui.keypress(KEY_RIGHT)
+		return
+	if player.dance>0:
+		return
+	match button:
+		JOY_BUTTON_X:
+			if not bonuses.speaker_active():
+				weapon.refill(audio)
+		JOY_BUTTON_Y: grenade_trigger = true
+		JOY_BUTTON_RIGHT_STICK: interact(false)
+		JOY_BUTTON_DPAD_DOWN: interact(true)
+		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
+			if not bonuses.speaker_active():
+				weapon.cycle(-1 if button==JOY_BUTTON_LEFT_SHOULDER else 1)
+
 func _input(event):
 	if exiting:
+		return
+	if event is InputEventJoypadMotion or event is InputEventJoypadButton:
+		pad.handle(event,self)
 		return
 	if mode=="play" and player.dance>0:
 		if not (event is InputEventKey and event.physical_keycode in [KEY_ESCAPE,KEY_F11]):
 			return
 	if event is InputEventKey and event.pressed and not event.echo:
+		pad.active = false
 		var key = event.physical_keycode
 		if key == KEY_F11:
 			settings.change(8,1,save)
 			settings.apply(self)
 			return
 		if key==KEY_ESCAPE:
-			match mode:
-				"play": menu("pause")
-				"pause","perks": menu("play")
-				"settings","stats","guide": menu(back_to)
-				"benchmark","results","over","cleared":
-					auto_bench = false
-					menu("main")
+			back()
 			return
-		if mode == "over" and key==KEY_R:
+		if mode in ["over","cleared"] and key==KEY_R:
 			start()
 		elif mode == "play":
 			if bonuses.speaker_active() and (key==KEY_R or (key>=KEY_1 and key<=KEY_5)):
@@ -275,22 +326,21 @@ func _input(event):
 			elif key == KEY_G:
 				grenade_trigger = true
 			elif key in [KEY_E,KEY_F]:
-				interaction.scan(self)
-				if interaction.code=="perks":
-					if key==KEY_E:
-						menu("perks")
-				elif interaction.code != "":
-					money.purchase(interaction.code,self,key==KEY_F)
+				interact(key==KEY_F)
 		else:
 			ui.keypress(key)
 	elif event is InputEventMouseMotion:
+		if event.screen_relative.length_squared()>0:
+			pad.active = false
 		if mode=="play":
 			player.look(event.screen_relative,(settings.values[11]+1)*0.00026/weapon.zoom())
 		else:
 			ui.pointer(false,1)
 	elif event is InputEventMouseButton:
+		pad.active = false
 		if mode=="play" and event.button_index==MOUSE_BUTTON_RIGHT:
-			weapon.aim_held = event.pressed and not bonuses.speaker_active()
+			mouse_aim = event.pressed
+			weapon.aim_held = mouse_aim and not bonuses.speaker_active()
 			return
 		if not event.pressed:
 			if event.button_index == MOUSE_BUTTON_LEFT:
@@ -339,17 +389,21 @@ func _physics_process(dt):
 	if mode!="play":
 		return
 	if player.dance<=0:
+		weapon.aim_held = (mouse_aim or pad.armed[0]) and not bonuses.speaker_active()
 		weapon.tick(dt,audio)
 	var fov = weapon.field_of_view()
 	if not is_equal_approx(cam.fov,fov):
 		cam.fov = fov
-	player.update(dt,grid,audio,weapon.aim)
+	player.update(dt,grid,audio,weapon.aim,pad)
 	player.camera(cam)
+	if player.dance<=0 and pad.active and not pad.centered(pad.aim).is_zero_approx():
+		pad.look(dt,self)
+		player.camera(cam)
 	grid.rebuild(player.pos)
 	interaction.scan(self)
 	effects.update(dt,self)
 	bonuses.update(dt,self)
-	if player.dance<=0 and (trigger or held):
+	if player.dance<=0 and (trigger or held or pad.armed[1]):
 		if bonuses.speaker_active():
 			bonuses.fire(self)
 		else:

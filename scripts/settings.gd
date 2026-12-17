@@ -1,11 +1,13 @@
 extends RefCounted
 
-const TITLES = ["PRESET","RESOLUTION","ACTIVE LIMIT","EFFECTS","SCANLINES","FPS LIMIT","VSYNC","SHOW FPS","FULLSCREEN","MUSIC","SOUND FX","MOUSE SPEED"]
+const PAD_SPEED = 12
+const AIM_ASSIST = 13
+const TITLES = ["PRESET","RESOLUTION","ACTIVE LIMIT","EFFECTS","SCANLINES","FPS LIMIT","VSYNC","SHOW FPS","FULLSCREEN","MUSIC","SOUND FX","MOUSE SPEED","STICK SPEED","AIM ASSIST"]
 const SIZES = [Vector2i(320,180),Vector2i(480,270),Vector2i(640,360)]
 const CAPS = [10,16,25,30,40,50]
 const RATES = [0,30,60,90,120,144]
-const STEPS = [4,4,6,4,2,6,2,2,2,11,11,20]
-var values = [1,1,3,1,0,2,0,1,0,5,8,7]
+const STEPS = [4,4,6,4,2,6,2,2,2,11,11,20,20,3]
+var values = [1,1,3,1,0,2,0,1,0,5,8,7,9,1]
 
 func read(save):
 	for i in values.size():
@@ -32,7 +34,8 @@ func label(i):
 		3: return ["MINIMAL","LOW","MEDIUM","FULL"][v]
 		5: return str(RATES[v]) if v else "OFF"
 		9,10: return str(v*10)+"%"
-		11: return str(v+1)
+		11,PAD_SPEED: return str(v+1)
+		AIM_ASSIST: return ["OFF","LOW","STANDARD"][v]
 	return "ON" if v else "OFF"
 
 func apply(game):

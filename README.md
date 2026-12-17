@@ -22,6 +22,16 @@ The first source launch imports the included art and music into `.godot/`. You c
 
 ## Play
 
+Select **PLAY** and confirm a difficulty with Enter, a mouse click or Xbox A. Esc or B returns to the menu. The last choice is highlighted next time. Restart and Retry keep the same difficulty.
+
+| Mode | Enemy HP | Enemy damage | DJ HP |
+| --- | ---: | ---: | ---: |
+| Easy | 100% | 100% | 13,500 |
+| Normal | 125% | 120% | 16,875 |
+| Hard | 150% | 140% | 20,250 |
+
+HP scales after wave growth. Attack damage scales before armor. Both round to the nearest integer. Enemy speed, wave composition, status durations and prices stay the same. Records are tracked separately for each mode. Existing records count toward Easy.
+
 The menu plays *Afterglow*. The regular waves use *Midnight Run*, a 90-second synthwave loop at 128 BPM. A softer half-time loop plays during the nine-second breaks. Special waves have a short musical cue when their banner appears.
 
 Wave 10 switches to *Overdrive*, a 60-second industrial synth track at 160 BPM with distorted bass, syncopated riffs and drum fills. The break loop returns after the fight. Wave 11 resumes *Midnight Run* where it left off.
@@ -43,6 +53,23 @@ The resident DJ mixes without speaking. The speaker cones and neon rings pulse w
 | F11 | Toggle fullscreen |
 | Arrows or W S, Enter | Move through menus and confirm |
 | Left and right arrows or mouse buttons | Cycle a setting in either direction |
+
+### Xbox Series controller
+
+| Controller input | Action |
+| --- | --- |
+| Left stick / click left stick | Move / sprint |
+| Right stick / click right stick | Look / interact, buy or open |
+| LT / RT | Aim down sights / fire |
+| A / B (hold) | Jump / crouch |
+| X / Y | Reload / throw grenade |
+| LB / RB | Previous / next owned weapon |
+| D-pad down in play | Repair at ARMOR or buy a grenade at AMMO |
+| Menu | Pause or resume |
+| D-pad or left stick in menus | Navigate and change settings |
+| A / B in menus | Confirm / back |
+
+Adjust **STICK SPEED** and **AIM ASSIST** under Settings. Low is the default. Standard increases the help and Off disables it. Aim assist slows stick movement near visible targets and adds a small correction while aiming toward them with LT. It respects walls and doors and stays inactive while the right stick is centered.
 
 You start facing the DJ booth with a pistol, an unlimited-use blade, two grenades and $250. Turn around to find ARMOR, SMG and AMMO. Aim for the head for double damage, $10 extra cash and 45 bonus score. Blue clubgoers are standard enemies. Pink runners enter on wave two and armored bouncers on wave three. Spiders debut on wave five, mages on wave eight. Mages raise their hands before casting. Move sideways when you hear the rising tone. Fireballs travel toward your position at the start of the cast, stop on walls and deal 22 damage. Jump over a spider bite or aim down to hit its low body. Bites deal 9 damage and slow you by 18% for 1.85 seconds, with a short ease-out. Successive bites refresh the timer without stacking.
 
@@ -73,7 +100,7 @@ Animated titles appear during the break. They respond to camera turns and break 
 | 8 • HEX CHOIR | Only mages, up to six at once. They join the regular mix on wave 9. Wave 80 brings them back with HEX ENCORE. |
 | 10 • DEAD AIR | A portal takes you to The Void for a three-phase set by zombie DJ Dead Air. |
 
-DJ Dead Air has 13,500 HP split into three phases of 4,500 HP each. Fan Club sends one fan every 4.3 seconds with a maximum of three. Final Remix sends one every 1.35 seconds with a maximum of eight. The active enemy limit includes the DJ.
+On Easy, DJ Dead Air has 13,500 HP split into three phases of 4,500 HP each. Fan Club sends one fan every 4.3 seconds with a maximum of three. Final Remix sends one every 1.35 seconds with a maximum of eight. The active enemy limit includes the DJ.
 
 **Sound Check** starts with notes and low vinyl discs. Step sideways on the note warning or take cover behind a speaker stack. Jump over vinyl. Getting hit by a note makes you dance in place for three seconds. You can still take damage. **Fan Club** brings running zombie fans throwing pink foil condom packets, plus three-disc volleys. **Final Remix** speeds up the DJ and fans and spreads five records per volley. Shoot the lit console during a charged vinyl attack to cancel the volley and gain a brief opening. Each phase change briefly shields the DJ. Spider Widow works on the fans. The boss resists its instant kill.
 
@@ -115,7 +142,7 @@ The bar on the west side sells the shotgun. The eastern courtyard has a rifle. O
 | ARMOR / E | Buy or upgrade to 50, 100 or 150 armor points. Each tier comes fully repaired. | 250 / 700 / 1200 |
 | ARMOR / F | Restore all missing armor at the current tier | 2 per missing point |
 | AMMO / E | Six spare magazines for the selected gun | 180 |
-| AMMO / F | One grenade, up to four carried, with two purchases shared across stations per wave | 90 |
+| AMMO / F | One grenade, up to four carried | 90 |
 | MOD | Each level adds 46% of base damage. Guns also gain 50% of base magazine and reserve capacity. | 2000 / 5000 / 10000 |
 | BLAST | Install a 15% chance for direct kills with the equipped weapon to explode | 1250 per weapon |
 | Shutters | Open a route until the next run | 300–680 |
@@ -138,11 +165,11 @@ BLAST works on firearms and the blade. The blast deals 55 damage at the center, 
 
 A headshot kill adds $10 and 45 score. Clearing wave N pays $30 plus $5 per wave number and awards 75 plus 15 × N score. Spending only reduces the wallet. The scoring scale for local records stays the same.
 
-Each wave through wave 10 adds 12% of base HP to non-boss enemies. Waves 11–30 add 15% of base HP per wave. From wave 31, the increase slows to 4% per wave. Regular wave size grows by one enemy per round after 20 and caps at 90. Wave 80 keeps its full 245-mage encore with at most six active at once. A standard clubgoer starts at 66 HP and reaches 129 HP on wave 9 and 236 HP on wave 20.
+Each wave through wave 10 adds 12% of base HP to non-boss enemies. Waves 11–30 add 15% of base HP per wave. From wave 31, the increase slows to 4% per wave. Regular wave size grows by one enemy per round after 20 and caps at 90. Wave 80 keeps its full 245-mage encore with at most six active at once. On Easy, a standard clubgoer starts at 66 HP and reaches 129 HP on wave 9 and 236 HP on wave 20.
 
- Death or banking the score after the boss records the score, highest wave, lifetime kills and completed runs. Restarting or abandoning a live run discards it. Records and settings are stored in `user://club.cfg`, normally `~/.local/share/neon-outbreak/club.cfg` on Linux, or under `$XDG_DATA_HOME/neon-outbreak/`.
+Death or banking the score after the boss records the score, highest wave, lifetime kills and completed runs. Restarting or abandoning a live run discards it. Records and settings are stored in `user://club.cfg`, normally `~/.local/share/neon-outbreak/club.cfg` on Linux, or under `$XDG_DATA_HOME/neon-outbreak/`.
 
-MOD upgrades apply to the equipped item only. The station shows the next magazine and reserve limits before purchase. Each upgrade supplies the extra rounds immediately. Reloading, ammo cases and AMMO stations use the upgraded capacities. DoubleShot still spends one round per pair at the normal firing rate.
+MOD upgrades apply to the equipped item only. Tier 1 adds violet rails, tier 2 adds red-orange vents and tier 3 adds a mint-colored side module. The blade gets a reinforced guard, studs and a glowing groove. Each tier changes the attack sound and matches the firearm flash and tracer to its new color. The station shows the next magazine and reserve limits before purchase. Each upgrade supplies the extra rounds immediately. Reloading, ammo cases and AMMO stations use the upgraded capacities. DoubleShot still spends one round per pair at the normal firing rate.
 
 | Magazine / reserve limit | Base | MOD 1 | MOD 2 | MOD 3 |
 | --- | ---: | ---: | ---: | ---: |

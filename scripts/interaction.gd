@@ -40,5 +40,5 @@ func scan(game):
 		if code=="H" and p.armor<p.armor_max():
 			prompt += "    [F] REPAIR  $"+str(bank.cost(code,game.weapon,p,true))
 		elif code in bank.AMMO_STATIONS:
-			var grenade_issue = bank.grenade_issue(game.weapon,game.waves.wave)
+			var grenade_issue = bank.blocked(bank.GRENADE,game.weapon,p)
 			prompt += "    [F] GRENADE  $%d" % bank.GRENADE_PRICE if grenade_issue=="" else "    "+grenade_issue

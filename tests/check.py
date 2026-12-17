@@ -62,10 +62,12 @@ image_sizes = [
 ]
 image_sizes.extend((f'enemies/{name}',192,64) for name in ('clubgoer','runner','bouncer','mage','spider','fan'))
 image_sizes.extend((f'weapons/{name}',1024,120) for name in ('pistol','shotgun','smg','rifle'))
+image_sizes.extend((f'weapons/{name}_mod',1024 if name!='blade' else 128,360)
+                   for name in ('pistol','shotgun','smg','rifle','blade'))
 for name,w,h in image_sizes:
     data=Path('art',name+'.png').read_bytes()
     assert struct.unpack('>II',data[16:24])==(w,h)
-for name in '0 1 2 3 4 click load step pain buy kill hex flare bite wave wave_clear note vinyl pop warp supply afterglow midnight_run wave_break intro_spiders intro_mages intro_boss overdrive clubgoer runner bouncer mage spider fan dead_air hum'.split():
+for name in [f"mod_{slot}_{tier}" for slot in range(5) for tier in range(1,4)] + '0 1 2 3 4 click load step pain buy kill hex flare bite wave wave_clear note vinyl pop warp supply afterglow midnight_run wave_break intro_spiders intro_mages intro_boss overdrive clubgoer runner bouncer mage spider fan dead_air hum'.split():
     data=Path('sound',name+'.ogg').read_bytes()
     assert data[:4]==b'OggS' and b'vorbis' in data[:100]
 for filename,table in [('club','SIGNS'),('economy','PRICES'),('economy','ITEMS')]:

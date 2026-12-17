@@ -11,9 +11,6 @@ const SLOTS = {"S":1,"T":2,"R":3}
 const AMMO_STATIONS = ["M","Q"]
 const GRENADE = "GRENADE"
 const GRENADE_PRICE = 90
-const GRENADE_STOCK = 2
-var grenade_wave = -1
-var grenades_bought = 0
 # Clubgoer, runner, bouncer, mage, spider, fan, DJ. Keep the original
 # scoring scale so existing local records are still comparable.
 const KILL_CASH = [25,30,50,45,20,10,750]
@@ -90,11 +87,6 @@ func label(code,w,p,repair=false):
 	var next = p.armor_level+1
 	return ("BUY" if next==1 else "UPGRADE")+" ARMOR L%d / %d" % [next,p.ARMOR_CAP[next]]
 
-func grenade_issue(w,wave):
-	if grenade_wave==wave and grenades_bought>=GRENADE_STOCK:
-		return "GRENADE STOCK NEXT WAVE"
-	return blocked(GRENADE,w,null)
-
 func purchase(code,game,secondary=false):
 	if secondary:
 		if code in AMMO_STATIONS:
@@ -103,7 +95,7 @@ func purchase(code,game,secondary=false):
 			return
 	var repair = secondary and code=="H"
 	var w = game.weapon
-	var issue = grenade_issue(w,game.waves.wave) if code==GRENADE else blocked(code,w,game.player,repair)
+	var issue = blocked(code,w,game.player,repair)
 	if issue != "":
 		game.notice(issue)
 		return
@@ -117,10 +109,6 @@ func purchase(code,game,secondary=false):
 	spent += price
 	if code==GRENADE:
 		w.grenades += 1
-		if grenade_wave!=game.waves.wave:
-			grenade_wave = game.waves.wave
-			grenades_bought = 0
-		grenades_bought += 1
 	elif game.grid.GATES.contains(code):
 		game.grid.unlock(code)
 		game.grid.rebuild(game.player.pos)

@@ -35,7 +35,7 @@ var web_time = 0.0
 var push = Vector2.ZERO
 var knockback = Vector2.ZERO
 
-func wake(at, species, wave, index):
+func wake(at, species, wave, index, health_percent):
 	pos = at
 	dest = pos
 	kind = species
@@ -48,6 +48,7 @@ func wake(at, species, wave, index):
 	var early = mini(wave,30)
 	var growth = 100+12*(early-1)+3*maxi(0,early-10)+4*maxi(0,wave-30)
 	max_hp = BOSS_HP if kind==BOSS else floori(BASE_HP[kind]*growth/100.0)
+	max_hp = roundi(max_hp*health_percent/100.0)
 	hp = max_hp
 	web_time = 0.0
 	health_bar_time = 0.0

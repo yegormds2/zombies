@@ -2,7 +2,6 @@ extends RefCounted
 
 # Short-lived trails stay separate from hitscan damage. Each pellet keeps
 # its own world-space endpoint even if the camera turns during a shot.
-const COLORS = [Color("4ffaff"),Color("ffad39"),Color("ff3185"),Color("afff52")]
 const FLIGHT = [0.115,0.135,0.084,0.096]
 const LENGTH = [0.31,0.22,0.39,0.56]
 const GRENADE_FUSE = 0.85
@@ -14,6 +13,7 @@ class Trace:
 	var start = Vector2.ZERO
 	var end = Vector3.ZERO
 	var slot = 0
+	var color = Color.WHITE
 	var age = -1.0
 
 class Orb:
@@ -109,12 +109,13 @@ func reset():
 		burst.ring.hide()
 	corpse_blast_cursor = 0
 
-func shot(muzzle,impact,slot):
+func shot(muzzle,impact,slot,color):
 	var trail = trails[cursor]
 	cursor = (cursor+1)%trails.size()
 	trail.start = muzzle
 	trail.end = impact
 	trail.slot = slot
+	trail.color = color
 	trail.age = 0
 
 func draw(ui,cam):
@@ -127,7 +128,7 @@ func draw(ui,cam):
 		var t = trail.age/FLIGHT[slot]
 		var a = trail.start.lerp(end,clampf(t-LENGTH[slot],0,1))
 		var b = trail.start.lerp(end,minf(1.0,t+0.06))
-		var color = COLORS[slot]
+		var color = trail.color
 		if t < 1.0+LENGTH[slot]:
 			ui.draw_line(a,b,color,1.0 if slot==1 else 2.0)
 			ui.draw_line(a.lerp(b,0.6),b,Color.WHITE,1)
