@@ -4,11 +4,16 @@ const MAGE = 3
 const SPIDER = 4
 const FAN = 5
 const BOSS = 6
+const DRAGON = 7
 const BOSS_HP = 13500
-const BASE_HP = [66,47,197,92,32,44]
+const BASE_HP = [66,47,197,92,32,44,BOSS_HP,66]
 const COOLDOWN = [1.18,0.83,1.52,1.3,1.32]
 const CONTACT = [18,13,33,14,9]
 const HEALTH_BAR_DURATION = 2.0
+var variant = 0
+var flight = 0.0
+var breath = 0.0
+var ranged = false
 var ground = 0.0
 var windup = 0.0
 var aim = Vector3.ZERO
@@ -32,6 +37,7 @@ var sprite
 var health_bar: Sprite3D
 var web: Sprite3D
 var web_time = 0.0
+var wire_time = 0.0
 var push = Vector2.ZERO
 var knockback = Vector2.ZERO
 
@@ -41,9 +47,13 @@ func wake(at, species, wave, index, health_percent):
 	kind = species
 	windup = 0
 	casting = false
-	height = [1.9,1.78,2.22,2.08,0.67,1.86,3.65][kind]
-	radius = [0.36,0.32,0.51,0.39,0.55,0.4,1.28][kind]
-	speed = [1.62,3.38,1.1,1.56,3.15,2.16,0.0][kind] * minf(1.7,1+wave*0.032)
+	flight = 0.78 if kind==DRAGON else 0.0
+	breath = 0.0
+	ranged = false
+	variant = 0
+	height = [1.9,1.78,2.22,2.08,0.67,1.86,3.65,1.34][kind]
+	radius = [0.36,0.32,0.51,0.39,0.55,0.4,1.28,0.52][kind]
+	speed = [1.62,3.38,1.1,1.56,3.15,2.16,0.0,2.34][kind] * minf(1.7,1+wave*0.032)
 	# Keep early breakpoints. Later rounds lean more on enemy combinations.
 	var early = mini(wave,30)
 	var growth = 100+12*(early-1)+3*maxi(0,early-10)+4*maxi(0,wave-30)
@@ -51,6 +61,7 @@ func wake(at, species, wave, index, health_percent):
 	max_hp = roundi(max_hp*health_percent/100.0)
 	hp = max_hp
 	web_time = 0.0
+	wire_time = 0.0
 	health_bar_time = 0.0
 	think = (index%9)*0.012
 	phase = index*2.3
@@ -67,13 +78,67 @@ func hurt(amount: int) -> void:
 	health_bar_time = HEALTH_BAR_DURATION
 
 func can_touch(game,offset,dist):
-	return kind!=BOSS and dist<1.12 and (kind!=SPIDER or game.player.lift<0.48) and game.grid.wall(pos,offset.normalized(),dist)>=dist
+	return kind not in [BOSS,DRAGON] and dist<1.12 and (kind!=SPIDER or game.player.lift<0.48) and game.grid.wall(pos,offset.normalized(),dist)>=dist
+
+func mouth():
+	return Vector3(pos.x,ground+height*0.4,pos.y)
+
+func fly(dt,game,offset,dist):
+	var grid = game.grid
+	var p = game.player
+	var outdoors = grid.outside(Vector2i(p.pos))
+	var sky = outdoors and grid.outside(Vector2i(pos))
+	phase += dt*9
+	var altitude = (3.25 if sky else 0.78)+0.13*sin(phase*0.5)
+	flight = move_toward(flight,altitude,dt*3.2)
+	if not grid.outside(Vector2i(pos)):
+		flight = minf(flight,4.0-height-0.12)
+	ground = grid.elevation(pos.y)+flight
+	var origin = mouth()
+	if breath>0:
+		breath = maxf(0,breath-dt)
+		var dir = origin.direction_to(aim)
+		var reach = game.effects.breathe(origin,dir,grid,phase)
+		var body = grid.at(p.pos,p.lift+p.eye*0.72)-origin
+		var along = body.dot(dir)
+		if along>0 and along<=reach and (body-dir*along).length()<0.33+along*0.20:
+			if dist==0 or grid.wall(pos,offset/dist,dist,origin.y,body.y/dist)>=dist:
+				return 12
+		return 0
+	if windup>0:
+		windup -= dt
+		if windup<=0:
+			if ranged:
+				game.effects.cast(origin,aim,true)
+			else:
+				breath = 0.78
+			game.audio.play("flare",0.48)
+			attack = 2.35
+			think = 0
+		return 0
+	if think<=0:
+		think = 0.10
+		dest = grid.waypoint(pos,p.pos)
+		var target = grid.at(p.pos,p.lift+p.eye*0.72)
+		var visible = dist>0.01 and grid.wall(pos,offset/dist,dist,origin.y,(target.y-origin.y)/dist)>=dist
+		casting = visible and (sky or not outdoors) and dist<(9.0 if sky else 2.1)
+		if visible and attack<=0 and ((sky and flight>2.5 and dist<17) or (not outdoors and origin.distance_to(target)<2.85)):
+			aim = target
+			ranged = sky
+			windup = 0.52
+			return 0
+	if casting:
+		if dist<(4.0 if sky else 0.95):
+			pos = grid.slide(pos,-offset.normalized()*dt*2,0.205)
+		return 0
+	return -1
 
 func move(dt,game):
 	if kind==BOSS:
 		flash -= dt
 		return 0
-	var trapped = minf(dt,web_time)
+	var trapped = minf(dt,maxf(web_time,wire_time))
+	wire_time = maxf(0.0,wire_time-dt)
 	web_time = maxf(0.0,web_time-dt)
 	var grid = game.grid
 	var player = game.player
@@ -83,6 +148,10 @@ func move(dt,game):
 	attack -= dt
 	flash -= dt
 	health_bar_time = maxf(0.0,health_bar_time-dt)
+	if kind==DRAGON:
+		var result = fly(dt,game,offset,dist)
+		if result>=0:
+			return result
 	if windup>0:
 		windup -= dt
 		if windup<=0:
@@ -119,16 +188,17 @@ func move(dt,game):
 			var edge = axis.orthogonal()*0.23
 			if grid.wall(pos+edge,axis,dist) >= dist and grid.wall(pos-edge,axis,dist) >= dist:
 				dest = player.pos
-	if kind!=FAN and attack<=0 and can_touch(game,offset,dist):
+	if kind not in [FAN,DRAGON] and attack<=0 and can_touch(game,offset,dist):
 		attack = COOLDOWN[kind]
 		return CONTACT[kind]
 	if casting:
 		return 0
 	dt -= trapped*0.70
 	var delta = pos.move_toward(dest,speed*dt)-pos
-	if dist < 0.75:
+	if dist < 0.75 and kind!=DRAGON:
 		delta = -offset.normalized()*dt*1.8
 	pos = grid.slide(pos,delta+push*dt,0.205)
-	ground = grid.elevation(pos.y)
-	phase += dt*speed*4.0
+	ground = grid.elevation(pos.y)+flight
+	if kind!=DRAGON:
+		phase += dt*speed*4.0
 	return 0

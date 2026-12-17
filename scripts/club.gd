@@ -13,9 +13,18 @@ var st
 var mat = StandardMaterial3D.new()
 var speaker_mat = StandardMaterial3D.new()
 var speaker_faces: SurfaceTool
+var lights = ShaderMaterial.new()
+var lit_faces: SurfaceTool
+var city = ShaderMaterial.new()
+var city_faces: SurfaceTool
+var night = Environment.new()
 var speaker_frame = -1
 
 func _init():
+	build_sky()
+	city.shader = preload("res://scripts/city.gdshader")
+	lights.shader = preload("res://scripts/club_lights.gdshader")
+	lights.set_shader_parameter("atlas",ATLAS)
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_texture = ATLAS
@@ -26,11 +35,33 @@ func _init():
 	speaker_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	speaker_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
+func build_sky():
+	var noise = FastNoiseLite.new()
+	noise.seed = 86
+	noise.frequency = 0.029
+	noise.fractal_octaves = 4
+	var wisps = NoiseTexture2D.new()
+	wisps.width = 256
+	wisps.height = 256
+	wisps.seamless = true
+	wisps.noise = noise
+	var sky_mat = ShaderMaterial.new()
+	sky_mat.shader = preload("res://scripts/club_sky.gdshader")
+	sky_mat.set_shader_parameter("wisps",wisps)
+	night.background_mode = Environment.BG_SKY
+	night.sky = Sky.new()
+	night.sky.radiance_size = Sky.RADIANCE_SIZE_32
+	night.sky.sky_material = sky_mat
+	night.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	night.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+
 func pulse(beat,intermission):
 	# Fast attack, spring back, small rebound. One UV change for every stack.
 	var phase = fposmod(beat,1.0)
 	var kick = 1.0-smoothstep(0.045,0.54,phase)
 	kick += 0.2*(1.0-smoothstep(0.0,0.16,absf(phase-0.64)))
+	lights.set_shader_parameter("beat",beat)
+	lights.set_shader_parameter("pulse",kick*(0.46 if intermission else 1.0))
 	var frame = roundi(kick*(3 if intermission else 7))
 	if frame!=speaker_frame:
 		speaker_frame = frame
@@ -47,6 +78,12 @@ func finish():
 	if speaker_faces!=null:
 		speaker_faces.commit(mesh)
 		speaker_faces = null
+	if lit_faces!=null:
+		lit_faces.commit(mesh)
+		lit_faces = null
+	if city_faces!=null:
+		city_faces.commit(mesh)
+		city_faces = null
 	instance.mesh = mesh
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
@@ -57,7 +94,13 @@ func quad(a,b,c,d,tile,tint=Color.WHITE):
 	var surface = st
 	var uv = Vector2(tile%8,floori(tile/8.0))*32.0
 	var size = Vector2(256,160)
-	if tile==6:
+	if tile==10 or (tile==3 and a.z<20):
+		if lit_faces==null:
+			lit_faces = SurfaceTool.new()
+			lit_faces.begin(Mesh.PRIMITIVE_TRIANGLES)
+			lit_faces.set_material(lights)
+		surface = lit_faces
+	elif tile==6:
 		if speaker_faces==null:
 			speaker_faces = SurfaceTool.new()
 			speaker_faces.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -76,6 +119,20 @@ func panel(center,right,w,h,tile,tint=Color.WHITE):
 	var x = right*w*0.5
 	var y = Vector3.UP*h*0.5
 	quad(center-x+y,center+x+y,center+x-y,center-x-y,tile,tint)
+
+func tower(origin,right):
+	if city_faces==null:
+		city_faces = SurfaceTool.new()
+		city_faces.begin(Mesh.PRIMITIVE_TRIANGLES)
+		city_faces.set_material(city)
+	var id = posmod(roundi(2*origin.x+106*origin.z),991)
+	var height = 1.68+posmod(id*37+id*id,17)*0.14
+	# Start at the wall cap so neighbouring panels never leave a gap below them.
+	var base = origin+Vector3.UP*3.0-right*0.5
+	for corner in [Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(0,1)]:
+		city_faces.set_uv(Vector2(corner.x,corner.y*height))
+		city_faces.set_uv2(Vector2(id,0))
+		city_faces.add_vertex(base+right*corner.x+Vector3.UP*(1.0-corner.y)*height)
 
 func flat(center,w,l,tile,tint):
 	var x = Vector3.RIGHT*w*0.5
@@ -136,33 +193,45 @@ func vip():
 	panel(Vector3(17.5,6,47.96),Vector3.LEFT,4.4,3.5,27)
 
 func rooftop():
-	# Illuminated glass pool deck, sunset above the south skyline.
+	var counter = Vector3(20.5,8,70.94)
+	block(counter+Vector3.UP*1.35,1.5,1.95,0.1,Color("221638"))
+	for y in [0.48,2.22]:
+		block(counter+Vector3.UP*y,1.5,0.07,0.14,GOLD)
+	for row in 2:
+		var sign = Label3D.new()
+		sign.text = ["DEFENSE","TURRET / WIRE"][row]
+		sign.font_size = 48
+		sign.pixel_size = [0.0055,0.003][row]
+		sign.modulate = [GOLD,BLUE][row]
+		sign.rotation.y = PI
+		sign.position = counter+Vector3(0,1.6-row*0.42,-0.09)
+		add_child(sign)
+	# Illuminated glass pool deck.
 	for x in [11.98,24.02]:
 		block(Vector3(x,8.012,63.5),0.07,0.02,4.95,BLUE)
 	for z in [61,66]:
 		block(Vector3(18,8.012,z),12,0.02,0.07,BLUE)
-	panel(Vector3(18,15,74),Vector3.LEFT,9,9,11)
 	for x in [6,30]:
 		panel(Vector3(x,9.6,70.96),Vector3.LEFT,3.5,2.2,28)
 
-func perk_bar():
-	panel(Vector3(18,2,9.02),Vector3.RIGHT,2,4,0,Color("211033"))
-	flat(Vector3(18,4,9.5),2,1,4,Color("675584"))
-	for x in [17.5,18.5]:
-		panel(Vector3(x,1.55,9.10),Vector3.RIGHT,1,1,8,Color("80578a"))
-	block(Vector3(18,0.47,9.55),2,0.94,1.0,Color("1b0d31"))
-	block(Vector3(18,0.945,9.98),2,0.046,0.20,GOLD)
-	block(Vector3(18.975,1.74,9.99),0.048,1.56,0.055,GOLD)
+func perk_bar(front: Vector3):
+	panel(front+Vector3(0,2,-0.98),Vector3.RIGHT,2,4,0,Color("211033"))
+	flat(front+Vector3(0,4,-0.5),2,1,4,Color("675584"))
+	for x in [-0.5,0.5]:
+		panel(front+Vector3(x,1.55,-0.90),Vector3.RIGHT,1,1,8,Color("80578a"))
+	block(front+Vector3(0,0.47,-0.45),2,0.94,1.0,Color("1b0d31"))
+	block(front+Vector3(0,0.945,-0.02),2,0.046,0.20,GOLD)
+	block(front+Vector3(0.975,1.74,-0.01),0.048,1.56,0.055,GOLD)
 	var colors = preload("res://scripts/perks.gd").COLOR
 	for i in colors.size():
-		var x = 17.36+i*0.32
-		panel(Vector3(x,0.40,10.06),Vector3.RIGHT,0.19,0.42,0,colors[i])
-		panel(Vector3(x,0.69,10.06),Vector3.RIGHT,0.09,0.17,0,colors[i])
-		panel(Vector3(x,0.42,10.07),Vector3.RIGHT,0.19,0.13,0,Color("33194a"))
+		var x = -0.64+i*0.32
+		panel(front+Vector3(x,0.40,0.06),Vector3.RIGHT,0.19,0.42,0,colors[i])
+		panel(front+Vector3(x,0.69,0.06),Vector3.RIGHT,0.09,0.17,0,colors[i])
+		panel(front+Vector3(x,0.42,0.07),Vector3.RIGHT,0.19,0.13,0,Color("33194a"))
 	bartender.texture = preload("res://art/bartender.png")
 	bartender.hframes = 8
 	bartender.pixel_size = 0.0205
-	bartender.position = Vector3(18,2.43,9.91)
+	bartender.position = front+Vector3(0,2.43,-0.09)
 	bartender.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	bartender.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	bartender.shaded = false
@@ -226,8 +295,8 @@ func build(grid):
 				var obj = grid.ROWS[adj.y][adj.x]
 				if grid.cells.has(adj) or grid.doors.has(adj) or "CP".contains(obj):
 					continue
-				# Recess the front of the existing solid booth, keeping its collision.
-				if y==10 and (x in [15,16] or grid.BAR.has(adj)) and d==Vector2i.UP:
+				# Recess the DJ booth and perk counter into their solid tiles.
+				if d==Vector2i.UP and ((y==10 and x in [15,16]) or grid.BAR.has(adj)):
 					continue
 				var axes = face(center,d)
 				var origin = axes[0]
@@ -261,11 +330,13 @@ func build(grid):
 				elif (x+y)%4==0 and not speaker:
 					panel(origin+Vector3.UP*2.1-n*0.016,right,0.07,2.95,0,accent)
 				if yard:
-					panel(origin+Vector3.UP*4.42+n*0.1,right,1.04,2.9+sin(x+y)*1.1,9,Color("95669b"))
+					tower(origin,right)
 	rooftop()
 	finish()
 	begin()
 	vip()
+	var bar_tile = grid.BAR.keys()[0]
+	perk_bar(grid.at(Vector2(bar_tile)+Vector2.ONE))
 	for x in [11.5,21.5]:
 		landing(x,26.93,0,true,GOLD)
 		landing(x,35.1,4,true,PINK)
@@ -283,7 +354,6 @@ func build(grid):
 	block(Vector3(16,0.945,9.98),2,0.046,0.20,BLUE)
 	for x in [15.025,16.975]:
 		block(Vector3(x,1.74,9.99),0.048,1.56,0.055,PINK)
-	perk_bar()
 	# Overhead tubes.
 	for i in 4:
 		var size = 8.0-i*1.45

@@ -19,8 +19,10 @@ const Smoke = preload("res://tests/smoke.gd")
 var grid = Grid.new()
 var club = Club.new()
 var stage = preload("res://scripts/stage.gd").new()
+var matrix = preload("res://scripts/matrix.gd").new()
 var pool
 var effects
+var defense = preload("res://scripts/defense.gd").new()
 var pickups
 var bonuses
 var player
@@ -36,6 +38,9 @@ var ui = UI.new()
 var view = SubViewport.new()
 var screen = TextureRect.new()
 var cam = Camera3D.new()
+var confirmation = ""
+var previous_menu = ""
+var previous_index = 0
 var mode = "main"
 var back_to = "main"
 var runtime = 0.0
@@ -54,6 +59,7 @@ var sparks = []
 var spark_cursor = 0
 
 func _ready():
+	get_tree().auto_accept_quit = false
 	Input.joy_connection_changed.connect(_pad_connection)
 	get_window().min_size = Vector2i(640,360)
 	add_child(view)
@@ -67,6 +73,8 @@ func _ready():
 	effects = preload("res://scripts/effects.gd").new(view)
 	pickups = preload("res://scripts/pickups.gd").new(view)
 	bonuses = preload("res://scripts/bonuses.gd").new(view)
+	view.add_child(matrix)
+	view.audio_listener_enable_3d = true
 	view.add_child(cam)
 	cam.fov = Weapons.BASE_FOV
 	cam.near = 0.045
@@ -132,7 +140,9 @@ func damage(amount,origin,kind):
 	audio.play("pain",0.82)
 
 func hit_enemy(e,amount,head=false) -> bool:
-	if e.kind==e.BOSS:
+	if matrix.state==matrix.GIANT:
+		return false
+	if e.kind==e.BOSS and not matrix.active():
 		stage.hit(self,amount)
 	else:
 		e.hurt(amount)
@@ -146,7 +156,7 @@ func eliminate(e,head,allow_bonus=true):
 	if allow_bonus:
 		bonuses.on_kill(e,self)
 	pool.retire(e)
-	money.reward_kill(e.kind,head)
+	money.reward_kill(1 if matrix.state==matrix.COPIES else e.kind,head)
 	audio.play("kill",0.7)
 	for i in [1,4,8,14][settings.values[3]]:
 		var spark = sparks[spark_cursor]
@@ -158,7 +168,7 @@ func eliminate(e,head,allow_bonus=true):
 
 func update_music():
 	var intermission = waves!=null and waves.wave>0 and waves.rest>0
-	audio.soundtrack(mode,back_to,intermission,waves!=null and waves.wave==10)
+	audio.soundtrack(mode,back_to,intermission,waves!=null and waves.wave==10,waves!=null and waves.wave==15)
 
 func wave_transition():
 	update_music()
@@ -178,24 +188,43 @@ func release_controls():
 	cam.fov = Weapons.BASE_FOV
 
 func menu(next):
+	if mode=="music":
+		ui.music.stop(audio)
+	if next in ["main","music","play","benchmark"]:
+		ui.music.load_profile(self)
+	if next=="enemies":
+		ui.gallery.opened = -1
 	mode = next
+	if mode=="profile":
+		ui.profile.select(save,save.active)
+	elif ui.profile.name_field.visible:
+		ui.profile.finish_edit(false)
+	if matrix.active():
+		if mode in ["main","over"]:
+			matrix.reset()
+		else:
+			matrix.mix(self)
+	stage.ride.engine.stream_paused = mode!="play"
 	update_music()
 	ui.index = save.difficulty if mode=="difficulty" else 0
 	if weapon!=null:
 		release_controls()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if mode=="play" else Input.MOUSE_MODE_VISIBLE
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if mode in ["play","benchmark"] else SubViewport.UPDATE_DISABLED
+	ui.get_node("Night").visible = mode not in ["play","pause","confirm","perks","defense","over","encore","cleared","benchmark"]
 	ui.queue_redraw()
 
 func start(test=false):
 	grid = Grid.new()
 	club.reset()
+	matrix.reset()
 	stage.reset(self)
 	bonuses.reset()
 	pool.reset()
 	pool.health_percent = 100 if test else Difficulty.HEALTH[save.difficulty]
 	effects.reset()
 	pickups.reset()
+	defense.reset()
 	for spark in sparks:
 		spark[0].visible = false
 		spark[2] = 0
@@ -233,7 +262,34 @@ func notice(text):
 	message = text
 	timer = 1.45
 
+func confirm(action):
+	if mode=="confirm":
+		return
+	confirmation = action
+	previous_menu = mode
+	previous_index = ui.index
+	menu("confirm")
+	ui.index = 1
+
+func answer(yes):
+	if mode!="confirm":
+		return
+	if not yes:
+		menu(previous_menu)
+		ui.index = previous_index
+	elif confirmation=="quit":
+		shutdown()
+	elif confirmation=="restart":
+		start()
+	else:
+		menu("main")
+
 func _notification(what):
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and not exiting:
+		if mode in ["play","pause","perks","defense","encore","confirm"] or (mode in ["settings","guide"] and back_to=="pause"):
+			confirm("quit")
+		else:
+			shutdown()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode=="play":
 		menu("pause")
 
@@ -255,16 +311,45 @@ func _pad_connection(device,connected):
 
 func back():
 	match mode:
+		"confirm": answer(false)
+		"music": menu("main")
+		"enemies":
+			if ui.gallery.opened>=0:
+				ui.gallery.opened = -1
+			else:
+				menu("main")
+		"profile":
+			if ui.profile.name_field.visible:
+				ui.profile.finish_edit(false)
+				ui.queue_redraw()
+			else:
+				menu("main")
 		"play": menu("pause")
-		"pause","perks": menu("play")
-		"settings","stats","guide","difficulty": menu(back_to)
+		"pause","perks","defense": menu("play")
+		"maps": menu("main")
+		"difficulty": menu("maps")
+		"settings","stats","guide": menu(back_to)
 		"benchmark","results","over","cleared":
 			auto_bench = false
 			menu("main")
 
 func interact(secondary):
+	if matrix.active():
+		if not secondary:
+			matrix.interact(self)
+		return
+	if stage.ride.state!=stage.ride.OFF:
+		if not secondary:
+			stage.ride.interact(self)
+		return
 	interaction.scan(self)
-	if interaction.code=="perks":
+	if interaction.code=="defense":
+		if not secondary:
+			menu("defense")
+	elif interaction.code=="service":
+		defense.service(self,secondary)
+		interaction.scan(self)
+	elif interaction.code=="perks":
 		if not secondary:
 			menu("perks")
 	elif interaction.code!="":
@@ -284,6 +369,12 @@ func pad_button(button):
 		return
 	if player.dance>0:
 		return
+	if stage.ride.state!=stage.ride.OFF or matrix.seated() or matrix.state==matrix.PHONE_CALL or matrix.has_launcher():
+		if button==JOY_BUTTON_RIGHT_STICK:
+			interact(false)
+		return
+	if matrix.active() and button in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
+		return
 	match button:
 		JOY_BUTTON_X:
 			if not bonuses.speaker_active():
@@ -291,12 +382,20 @@ func pad_button(button):
 		JOY_BUTTON_Y: grenade_trigger = true
 		JOY_BUTTON_RIGHT_STICK: interact(false)
 		JOY_BUTTON_DPAD_DOWN: interact(true)
+		JOY_BUTTON_DPAD_LEFT: defense.place(self,defense.TURRET)
+		JOY_BUTTON_DPAD_RIGHT: defense.place(self,defense.WIRE)
 		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
 			if not bonuses.speaker_active():
 				weapon.cycle(-1 if button==JOY_BUTTON_LEFT_SHOULDER else 1)
 
 func _input(event):
-	if exiting:
+	if exiting or (mode=="music" and ui.music.dialog and ui.music.dialog.visible):
+		return
+	if mode=="profile" and ui.profile.name_field.visible and event is InputEventKey:
+		if event.pressed and event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_ESCAPE]:
+			ui.profile.finish_edit(event.keycode!=KEY_ESCAPE)
+			ui.queue_redraw()
+			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventJoypadMotion or event is InputEventJoypadButton:
 		pad.handle(event,self)
@@ -315,8 +414,14 @@ func _input(event):
 			back()
 			return
 		if mode in ["over","cleared"] and key==KEY_R:
-			start()
+			confirm("restart")
 		elif mode == "play":
+			if matrix.active() and key in [KEY_T,KEY_B]:
+				return
+			if stage.ride.state!=stage.ride.OFF or matrix.seated() or matrix.state==matrix.PHONE_CALL or matrix.has_launcher():
+				if key==KEY_E:
+					interact(false)
+				return
 			if bonuses.speaker_active() and (key==KEY_R or (key>=KEY_1 and key<=KEY_5)):
 				return
 			if key >= KEY_1 and key <= KEY_5:
@@ -325,6 +430,8 @@ func _input(event):
 				weapon.refill(audio)
 			elif key == KEY_G:
 				grenade_trigger = true
+			elif key in [KEY_T,KEY_B]:
+				defense.place(self,defense.TURRET if key==KEY_T else defense.WIRE)
 			elif key in [KEY_E,KEY_F]:
 				interact(key==KEY_F)
 		else:
@@ -333,11 +440,17 @@ func _input(event):
 		if event.screen_relative.length_squared()>0:
 			pad.active = false
 		if mode=="play":
-			player.look(event.screen_relative,(settings.values[11]+1)*0.00026/weapon.zoom())
+			var ride = stage.ride
+			if ride.state==ride.HAMMER:
+				ride.reach = clampf(ride.reach+event.screen_relative.x*0.012,-4.1,4.1)
+			elif ride.state in [ride.OFF,ride.PARKED]:
+				player.look(event.screen_relative,(settings.values[11]+1)*0.00026/weapon.zoom())
 		else:
-			ui.pointer(false,1)
+			ui.pointer(event.position,false,1)
 	elif event is InputEventMouseButton:
 		pad.active = false
+		if mode=="play" and (stage.ride.state!=stage.ride.OFF or matrix.seated() or matrix.has_launcher() or matrix.state==matrix.PHONE_CALL) and event.button_index!=MOUSE_BUTTON_LEFT:
+			return
 		if mode=="play" and event.button_index==MOUSE_BUTTON_RIGHT:
 			mouse_aim = event.pressed
 			weapon.aim_held = mouse_aim and not bonuses.speaker_active()
@@ -355,14 +468,14 @@ func _input(event):
 					if not bonuses.speaker_active():
 						weapon.cycle(-1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1)
 		elif event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
-			ui.pointer(true,1 if event.button_index==MOUSE_BUTTON_LEFT else -1)
+			ui.pointer(event.position,true,1 if event.button_index==MOUSE_BUTTON_LEFT else -1)
 
 func _process(dt):
 	if mode=="benchmark" and bench.tick(self):
 		menu("results")
 		if auto_bench:
 			shutdown(0 if bench.saved else 1)
-	if mode=="play":
+	if mode in ["play","benchmark"]:
 		club.pulse(audio.beats(),audio.target_break>0)
 		if club.visible:
 			club.dj.sync(audio)
@@ -370,26 +483,38 @@ func _process(dt):
 		runtime += dt
 		timer -= dt
 		player.camera(cam)
+		stage.ride.camera(cam)
 		bonuses.shake(cam)
 	var fps = Engine.get_frames_per_second()
-	if mode in ["play","benchmark"] or (settings.values[7] and fps != last_fps):
+	if mode in ["play","benchmark","music","enemies"] or (settings.values[7] and fps != last_fps):
 		last_fps = fps
 		ui.queue_redraw()
 
 func _physics_process(dt):
 	if mode=="benchmark":
 		var before = Time.get_ticks_usec()
-		grid.rebuild(player.pos)
-		pool.update(dt,self,true)
-		effects.update(dt,self,true)
+		bench.simulate(dt,self)
 		if bench.elapsed>=1.5:
 			bench.sim_usec += Time.get_ticks_usec()-before
 			bench.steps += 1
 		return
 	if mode!="play":
 		return
+	if matrix.seated():
+		waves.update(dt,self,settings.CAPS[settings.values[2]])
+		trigger = false
+		return
+	var ride = stage.ride
+	if ride.state!=ride.OFF:
+		if ride.state==ride.PARKED:
+			player.update(dt,grid,audio,0.0,pad)
+			if pad.active:
+				pad.look(dt,self)
+		waves.update(dt,self,settings.CAPS[settings.values[2]])
+		trigger = false
+		return
 	if player.dance<=0:
-		weapon.aim_held = (mouse_aim or pad.armed[0]) and not bonuses.speaker_active()
+		weapon.aim_held = (mouse_aim or pad.armed[0]) and not bonuses.speaker_active() and not matrix.has_launcher()
 		weapon.tick(dt,audio)
 	var fov = weapon.field_of_view()
 	if not is_equal_approx(cam.fov,fov):
@@ -404,9 +529,12 @@ func _physics_process(dt):
 	effects.update(dt,self)
 	bonuses.update(dt,self)
 	if player.dance<=0 and (trigger or held or pad.armed[1]):
-		if bonuses.speaker_active():
+		if matrix.has_launcher():
+			if trigger:
+				matrix.fire_rocket(self)
+		elif bonuses.speaker_active():
 			bonuses.fire(self)
-		else:
+		elif matrix.state!=matrix.PHONE_CALL:
 			weapon.fire(self)
 	trigger = false
 	if player.dance<=0 and grenade_trigger:
@@ -414,7 +542,8 @@ func _physics_process(dt):
 	grenade_trigger = false
 	waves.update(dt,self,settings.CAPS[settings.values[2]])
 	perks.tick(dt,self)
-	pool.update(dt,self,false)
+	defense.update(dt,self)
+	pool.update(dt,self,matrix.active())
 	pickups.update(dt,self)
 	for spark in sparks:
 		if spark[2] > 0:

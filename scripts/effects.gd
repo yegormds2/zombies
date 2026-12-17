@@ -19,6 +19,7 @@ class Trace:
 class Orb:
 	var root = Node3D.new()
 	var spin = Node3D.new()
+	var dragon = false
 	var tail
 	var source = Vector2.ZERO
 	var velocity = Vector3.ZERO
@@ -33,6 +34,13 @@ class Grenade extends Blast:
 	var velocity = Vector3.ZERO
 	var fuse = 0.0
 
+var plasma = cube(0.28,Color("ff1968"))
+var hot = cube(0.25,Color("fffadb"))
+var flames = MultiMesh.new()
+var embers = 0
+var patches = []
+var burn_delay = 0.0
+var slide_blast = Blast.new()
 var trails = []
 var cursor = 0
 var orbs = []
@@ -57,6 +65,17 @@ func piece(parent,mesh):
 	return part
 
 func _init(world):
+	var spark = cube(1.0,Color.WHITE)
+	spark.material.vertex_color_use_as_albedo = true
+	flames.transform_format = MultiMesh.TRANSFORM_3D
+	flames.use_colors = true
+	flames.mesh = spark
+	flames.instance_count = 768
+	flames.visible_instance_count = 0
+	var batch = MultiMeshInstance3D.new()
+	batch.multimesh = flames
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(batch)
 	for i in 16:
 		trails.append(Trace.new())
 	var ember = cube(0.28,Color("ff411a"))
@@ -87,6 +106,8 @@ func _init(world):
 		grenades.append(grenade)
 	var corpse_ring = ring_mesh.duplicate()
 	corpse_ring.material = ember.material
+	slide_blast.ring = piece(world,corpse_ring)
+	slide_blast.ring.hide()
 	for i in 8:
 		var burst = Blast.new()
 		burst.ring = piece(world,corpse_ring)
@@ -94,6 +115,7 @@ func _init(world):
 		corpse_blasts.append(burst)
 
 func reset():
+	clear_fire()
 	for trail in trails:
 		trail.age = -1
 	for orb in orbs:
@@ -139,18 +161,23 @@ func draw(ui,cam):
 				var point = end+axis*r
 				ui.box(point.x,point.y,1.4,1.4,color)
 
-func cast(origin,goal):
+func cast(origin,goal,dragon=false):
 	for orb in orbs:
 		if orb.life > 0:
 			continue
+		orb.dragon = dragon
+		orb.spin.get_child(0).material_override = plasma.material if dragon else null
+		orb.spin.get_child(1).material_override = hot.material if dragon else null
+		orb.tail.material_override = plasma.material if dragon else null
+		orb.spin.scale = Vector3.ONE*(1.22 if dragon else 1.0)
 		orb.life = 3.0
 		orb.source = Vector2(origin.x,origin.z)
 		orb.root.position = origin
 		orb.root.visible = true
-		orb.velocity = origin.direction_to(goal)*7.6
+		orb.velocity = origin.direction_to(goal)*(9.1 if dragon else 7.6)
 		orb.tail.position = -orb.velocity*0.035
 		orb.tail.look_at(origin,Vector3.UP)
-		orb.tail.scale = Vector3(1,1,2.2)
+		orb.tail.scale = Vector3(1,1,4.6 if dragon else 2.2)
 		return true
 	return false
 
@@ -245,7 +272,81 @@ func update_grenades(dt: float,game) -> void:
 		else:
 			update_blast(grenade,dt,BLAST_RADIUS)
 
+func clear_fire():
+	patches.clear()
+	embers = 0
+	flames.visible_instance_count = 0
+	burn_delay = 0
+	slide_blast.blast = 0
+	slide_blast.ring.hide()
+
+func ember(at,size,color):
+	if embers>=flames.instance_count:
+		return
+	flames.set_instance_transform(embers,Transform3D(Basis.from_scale(size),at))
+	flames.set_instance_color(embers,color)
+	embers += 1
+
+func breathe(origin,dir,grid,phase):
+	var axis = Vector2(dir.x,dir.z)
+	var flat = maxf(axis.length(),0.001)
+	var reach = grid.wall(Vector2(origin.x,origin.z),axis/flat,3.15*flat,origin.y,dir.y/flat)/flat
+	for i in 26:
+		var t = fposmod(i/26.0+phase*0.47,1.0)
+		var radius = 0.09+0.31*t
+		var drift = Vector3(sin(i*17+phase),cos(i*7+phase),sin(i*9))*radius
+		var at = origin+dir*t*reach+drift
+		ember(at,Vector3.ONE*radius,Color("fff688").lerp(Color("ff390d"),t))
+	return reach
+
+func slide_fire(dt,game,immortal):
+	var p = game.player
+	if p.fire_slide and (p.sliding>0 or p.slide_end):
+		var at = game.grid.at(p.pos,0.08)
+		if patches.is_empty() or patches.back().at.distance_to(at)>0.32:
+			patches.append({"at":at,"time":2.6})
+		if p.slide_end:
+			show_blast(slide_blast,at)
+			game.audio.play("flare",0.72)
+			if not immortal:
+				for e in blast_targets(at+Vector3.UP*0.74,game,1.05):
+					if e.kind!=e.BOSS:
+						game.hit_enemy(e,e.hp)
+	update_blast(slide_blast,dt,1.05)
+	if slide_blast.blast>0:
+		var t = 1.0-slide_blast.blast/BLAST_TIME
+		for i in 36:
+			var axis = Vector3.FORWARD.rotated(Vector3.UP,i*TAU/36)
+			var at = slide_blast.ring.position+axis*(0.3+t*0.85)
+			at.y += sin(t*PI)*(0.23+0.15*(i%4))
+			ember(at,Vector3(0.1,0.23,0.1)*(1.0-t),Color("fff992") if i%2 else Color("ff6126"))
+	burn_delay -= dt
+	var burn = burn_delay<=0 and not immortal
+	if burn:
+		burn_delay = 0.22
+	var victims = {}
+	for patch in patches:
+		patch.time = maxf(0,patch.time-dt)
+		for i in 4:
+			var t = fposmod(patch.time*3+i*0.27,1)
+			var pos = patch.at+Vector3(sin(i*12.3+t*4)*0.17,t*0.56,cos(i*2+t)*0.17)
+			ember(pos,Vector3(0.16,0.27,0.16)*minf(1,patch.time*4)*(1.2-t),Color("ffdf44").lerp(Color("ff3412"),t))
+		if burn:
+			var center = Vector2(patch.at.x,patch.at.z)
+			for e in game.pool.live:
+				if e.kind==e.BOSS or victims.has(e) or absf(e.ground-patch.at.y)>0.55:
+					continue
+				var diff = e.pos-center
+				if diff.length_squared()<0.64 and game.grid.wall(center,diff.normalized(),diff.length())>=diff.length():
+					victims[e] = true
+	while not patches.is_empty() and patches.front().time<=0:
+		patches.pop_front()
+	for e in victims:
+		game.hit_enemy(e,18)
+
 func update(dt,game,immortal=false):
+	embers = 0
+	slide_fire(dt,game,immortal)
 	update_grenades(dt,game)
 	for burst in corpse_blasts:
 		update_blast(burst,dt,CORPSE_BLAST_RADIUS)
@@ -268,11 +369,15 @@ func update(dt,game,immortal=false):
 			orb.life = 0
 		else:
 			orb.root.position += step
+			if orb.dragon:
+				for i in 9:
+					var offset = Vector3(sin(i*2+orb.life*17),cos(i+orb.life*25),0)*0.12
+					ember(old-step.normalized()*0.12*i+offset,Vector3.ONE*(0.16-i*0.014),Color("ff3872") if i%2 else Color("ffdc51"))
 			orb.spin.rotation += Vector3(6,8,3)*dt
 			var height = orb.root.position.y-p.ground-p.lift
 			if (pos+dir).distance_squared_to(p.pos)<0.41*0.41 and height>=-0.12 and height<=p.eye+0.28:
 				orb.life = 0
 				if not immortal:
-					game.damage(22,orb.source,3)
+					game.damage(17 if orb.dragon else 22,orb.source,7 if orb.dragon else 3)
 		if orb.life<=0:
 			orb.root.visible = false

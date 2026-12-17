@@ -36,7 +36,7 @@ case "${1:-}" in
     --smoke)
         log=$(mktemp)
         trap 'rm -f "$log"' EXIT
-        timeout 90 "$GODOT" --headless --path . --quit-after 20 -- --smoke 2>&1 | tee "$log"
+        timeout 90 "$GODOT" --headless --path . --quit-after 60 -- --smoke 2>&1 | tee "$log"
         grep -q 'NEON SMOKE  0 failures' "$log" && ! grep -q 'SCRIPT ERROR\|^ERROR:' "$log" || exit 1
         ;;
     *) exec "$GODOT" --path . -- "$@" ;;

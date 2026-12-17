@@ -282,3 +282,14 @@ for at, key in [(.59,42),(.83,42),(1.12,45),(1.53,49)]:
     add(at,.56,note(key+12),.19,3,'tri')
 add(1.53,1.12,0,.19,4,'noise')
 write('intro_boss')
+
+# Uneven twin-cylinder exhaust pulses. The bike raises playback pitch with speed.
+start(2.0)
+rng = np.random.default_rng(45)
+for cycle in range(36):
+    for offset, gain in [(0, 0.78), (0.42, 0.65)]:
+        at = (cycle+offset)/18
+        add(at, .085, 62, gain, 4, bend=44, attack=.001)
+        add(at, .051, 129, gain*.32, 4, 'tri', 41)
+        add(at, .035, 0, .25, 4, 'noise')
+write('cruiser', .68)

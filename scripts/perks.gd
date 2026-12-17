@@ -1,21 +1,22 @@
 extends RefCounted
 
-enum { JAGGER, DOUBLESHOT, FAST_RELOAD, AGILITY, WIDOW }
-const NAMES = ["JAGGER FANTA","DOUBLESHOT","FAST RELOAD","AGILITY","SPIDER WIDOW"]
-const PRICE = [1500,2000,1000,1000,2500]
-const COLOR = [Color("ff587f"),Color("ffbf48"),Color("52efff"),Color("67ffb3"),Color("dc91ff")]
+enum { JAGGER, DOUBLESHOT, FAST_RELOAD, AGILITY, WIDOW, FIRE_SLIDE }
+const NAMES = ["JAGGER FANTA","DOUBLESHOT","FAST RELOAD","AGILITY","SPIDER WIDOW","FIRE SLIDE"]
+const PRICE = [1500,2000,1000,1000,2500,2000]
+const COLOR = [Color("ff587f"),Color("ffbf48"),Color("52efff"),Color("67ffb3"),Color("dc91ff"),Color("ff8249")]
 const INFO = [
 	"+100 CURRENT HP AND MAX HP / REGEN TO 200",
 	"FIRE TWO SHOTS FOR THE PRICE OF ONE ROUND",
 	"HALF RELOAD TIME FOR ALL GUNS",
 	"+25% MOVE SPEED / ALSO WHILE AIMING",
-	"CONTACT KILL / 4M WEB / 20 DAMAGE / 70% SLOW",
+	"CONTACT KILL / 4M WEB / SLOW 5S / COOLDOWN 25S",
+	"LONG SLIDE / FIRE TRAIL / POINT-BLANK BLAST",
 ]
 const WEB_RADIUS = 4.0
 const WEB_DAMAGE = 20
 const WEB_DURATION = 5.0
 const COOLDOWN = 25.0
-var owned = [false,false,false,false,false]
+var owned = [false,false,false,false,false,false]
 var remaining = 0.0
 
 func buy(i,game):
@@ -35,6 +36,8 @@ func buy(i,game):
 		FAST_RELOAD:
 			game.weapon.reload_factor = 0.5
 			game.weapon.loading *= 0.5
+		FIRE_SLIDE:
+			game.player.fire_slide = true
 		AGILITY:
 			game.player.speed_factor = 1.25
 	game.audio.play("buy")

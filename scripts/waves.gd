@@ -5,6 +5,8 @@ const ANNOUNCEMENTS = {
 	5:["WEB RUSH","intro_spiders"],
 	8:["HEX CHOIR","intro_mages"],
 	10:["DEAD AIR","intro_boss"],
+	11:["DRAGON TIME","intro_dragons"],
+	15:["ENTER THE MATRIX","intro_matrix"],
 	80:["HEX ENCORE","intro_mages"],
 }
 const BREAK = 9.0
@@ -15,6 +17,7 @@ var cache: Sprite3D
 var spawner = Spawner.new()
 var wave = 0
 var pending = 0
+var active_goal = 0
 var rest = 4.0
 var delay = 0.0
 var elapsed = 0.0
@@ -55,11 +58,11 @@ func encounter():
 	return -1
 
 func count_for(round_no):
-	if round_no==10:
+	if round_no in [10,15]:
 		return 0
-	if round_no==80:
-		return 245
-	return 5+3*mini(round_no,20)+mini(25,maxi(0,round_no-20))
+	if round_no>=31:
+		return 155+3*(round_no-31)
+	return 5+3*round_no
 
 func ingress():
 	var index = count_for(wave)-pending
@@ -70,6 +73,8 @@ func ingress():
 	return 0
 
 func species(roll):
+	if wave==11:
+		return 7
 	if wave==5:
 		return 4
 	if wave in [8,80]:
@@ -84,6 +89,9 @@ func species(roll):
 			0: return 1 if index%3!=0 else 0
 			1: return 2 if index%2==0 else 3
 			2: return 4 if index%2==0 else 1
+	var first_dragon = 12 if encounter()>=0 else 2
+	if wave>11 and (index==first_dragon or (index>first_dragon and roll>=0.55 and roll<0.68)):
+		return 7
 	if wave>8 and (index==0 or roll<0.13):
 		return 3
 	if wave>5 and (index==1 or (roll>=0.13 and roll<0.29)):
@@ -97,7 +105,12 @@ func complete(game):
 	cache.hide()
 	game.wave_transition()
 	var cash = game.money.reward_wave(wave)
-	game.notice("FLOOR CLEAR    +$%d" % cash)
+	var bonus = {10:2000,15:5000}.get(wave,0)
+	game.money.points += bonus
+	if bonus>0:
+		game.notice("WAVE CLEAR +$%d   /   BOSS BONUS +$%d" % [cash,bonus])
+	else:
+		game.notice("FLOOR CLEAR    +$%d" % cash)
 
 func update(dt,game,cap):
 	if rest > 0:
@@ -112,10 +125,14 @@ func update(dt,game,cap):
 		wave += 1
 		elapsed = 0
 		pending = count_for(wave)
+		active_goal = 0
 		delay = 0
 		game.wave_transition()
 		if wave==10:
 			game.stage.enter(game)
+			return
+		if wave==15:
+			game.matrix.enter(game)
 			return
 		match wave:
 			3: game.notice("BOUNCER AT THE FRONT   /   RUNNERS FLANK")
@@ -137,20 +154,32 @@ func update(dt,game,cap):
 			complete(game)
 			game.menu("encore")
 		return
+	if wave==15:
+		if game.matrix.tick(dt,game):
+			complete(game)
+		return
 	update_cache(game)
 	if pending == 0:
 		if game.pool.live.is_empty():
 			complete(game)
 		return
-	# Stagger the all-mage chorus so the room is never filled with volleys.
-	var limit = mini(cap,6) if wave in [8,80] else cap
+	var limit = mini(cap,game.pool.MAX_ACTIVE)
+	# Keep the two introductory ranged encounters manageable.
+	if wave==8:
+		limit = mini(limit,6)
+	elif wave==11:
+		limit = mini(limit,9)
+	# Pace the opening group. In waves with a reserve, replace every casualty
+	# on the next physics tick, independently of the opening spawn timer.
+	if count_for(wave)<=limit:
+		active_goal = game.pool.live.size()
+	active_goal = mini(active_goal,limit)
 	delay -= dt
-	if delay > 0 or game.pool.live.size() >= limit:
-		return
-	var pt = spawner.next(game.grid,game.player,game.pool,ingress())
-	if pt == null:
-		delay = 0.15
-		return
-	game.pool.spawn(pt,species(randf()),wave,game.grid.elevation(pt.y))
-	pending -= 1
-	delay = maxf(0.22,1.04-wave*0.074)
+	if delay<=0 and active_goal<limit:
+		active_goal += 1
+		delay = maxf(0.22,1.04-wave*0.074)
+	while pending>0 and game.pool.live.size()<active_goal:
+		var pt = spawner.next(game.grid,game.player,game.pool,ingress())
+		if pt==null or not game.pool.spawn(pt,species(randf()),wave,game.grid.elevation(pt.y)):
+			return
+		pending -= 1

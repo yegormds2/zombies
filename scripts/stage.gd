@@ -19,7 +19,7 @@ var boss
 var shots
 var phase = 0
 var shield = 0.0
-var victory = 0.0
+var ride = preload("res://scripts/ride.gd").new()
 var clock = 0.0
 var next_attack = 0.0
 var next_fan = 0.0
@@ -106,6 +106,8 @@ func build(club):
 	bars.multimesh = meters
 	bars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(bars)
+	get_parent().add_child(ride)
+	ride.build(club)
 	shots = Shot.new(self)
 	deck = Sprite3D.new()
 	deck.texture = preload("res://art/bonus_speaker.png")
@@ -119,17 +121,20 @@ func build(club):
 	hide()
 
 func reset(game):
+	game.defense.clear_arena()
 	hide()
 	deck.hide()
 	game.club.show()
+	game.cam.environment = game.club.night
 	boss = null
 	home = null
-	victory = 0
+	ride.reset()
 	shots.clear()
 
 func teleport(game,pos,yaw,pitch):
 	var p = game.player
 	p.pos = pos
+	p.cancel_slide()
 	p.ground = game.grid.elevation(pos.y)
 	p.yaw = yaw
 	p.pitch = pitch
@@ -157,6 +162,7 @@ func enter(game):
 	return_pitch = game.player.pitch
 	game.grid = arena
 	game.club.hide()
+	game.cam.environment = null
 	show()
 	teleport(game,arena.start,0,0)
 	arena.rebuild(arena.start)
@@ -234,6 +240,13 @@ func perform(dt,game):
 		game.audio.play("hex",0.44)
 
 func tick(dt,game,cap):
+	if ride.state!=ride.OFF:
+		if ride.tick(dt,game):
+			game.grid = home
+			teleport(game,return_pos,return_yaw,return_pitch)
+			reset(game)
+			return true
+		return false
 	clock += dt
 	var beat = game.audio.beats()
 	for i in meters.instance_count:
@@ -241,21 +254,9 @@ func tick(dt,game,cap):
 		var at = Vector3(11+(i-13.5)*0.5,h*0.5,0.58)
 		meters.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3(1,h,1)),at))
 	if boss.hp<=0:
-		if victory<=0:
-			victory = 1.65
-			deck.hide()
-			game.player.dance = 0
-			game.pool.reset()
-			game.effects.reset()
-			shots.clear()
-			game.notice("DJ DEAD AIR   /   UNPLUGGED")
-			game.audio.play("warp")
-		victory -= dt
-		if victory<=0:
-			game.grid = home
-			teleport(game,return_pos,return_yaw,return_pitch)
-			reset(game)
-			return true
+		deck.hide()
+		shots.clear()
+		ride.park(game)
 		return false
 	perform(dt,game)
 	next_cache -= dt

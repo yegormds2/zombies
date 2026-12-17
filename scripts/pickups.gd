@@ -39,7 +39,7 @@ func reset():
 
 func on_kill(enemy):
 	if enemy.kind!=enemy.SPIDER and rng.randf()<DROP_CHANCE:
-		drop(enemy.pos,enemy.ground)
+		drop(enemy.pos,enemy.ground-enemy.flight)
 
 func drop(pos,ground):
 	# Reuse an idle sprite or replace the oldest box at the pool limit.

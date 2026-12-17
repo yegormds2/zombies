@@ -2,23 +2,27 @@ extends RefCounted
 
 const PAD_SPEED = 12
 const AIM_ASSIST = 13
-const TITLES = ["PRESET","RESOLUTION","ACTIVE LIMIT","EFFECTS","SCANLINES","FPS LIMIT","VSYNC","SHOW FPS","FULLSCREEN","MUSIC","SOUND FX","MOUSE SPEED","STICK SPEED","AIM ASSIST"]
+const TITLES = ["PRESET","RESOLUTION","ENEMY LIMIT","EFFECTS","SCANLINES","FPS LIMIT","VSYNC","SHOW FPS","FULLSCREEN","MUSIC","SOUND FX","MOUSE SPEED","STICK SPEED","AIM ASSIST"]
 const SIZES = [Vector2i(320,180),Vector2i(480,270),Vector2i(640,360)]
-const CAPS = [10,16,25,30,40,50]
+const CAPS = [10,16,25,30,40,50,60,75,preload("res://scripts/pool.gd").MAX_ACTIVE]
 const RATES = [0,30,60,90,120,144]
-const STEPS = [4,4,6,4,2,6,2,2,2,11,11,20,20,3]
-var values = [1,1,3,1,0,2,0,1,0,5,8,7,9,1]
+var steps = [4,4,CAPS.size(),4,2,6,2,2,2,11,11,20,20,3]
+var values = [1,1,CAPS.size()-1,1,0,2,0,1,0,5,8,7,9,1]
 
 func read(save):
 	for i in values.size():
-		values[i] = clampi(save.cfg.get_value("settings",TITLES[i],values[i]),0,STEPS[i]-1)
+		values[i] = clampi(save.cfg.get_value("settings",TITLES[i],values[i]),0,steps[i]-1)
+	# Older presets wrote their own cap. Keep a separately chosen lower limit.
+	if not save.cfg.has_section_key("settings",TITLES[2]):
+		var previous = save.cfg.get_value("settings","ACTIVE LIMIT",-1)
+		if previous in range(6) and previous!=[1,3,4,5][values[0]]:
+			values[2] = previous
 
 func change(i,direction,save):
-	values[i] = posmod(values[i]+direction,STEPS[i])
+	values[i] = posmod(values[i]+direction,steps[i])
 	if i == 0:
 		var preset = values[0]
 		values[1] = preset
-		values[2] = [1,3,4,5][preset]
 		values[3] = preset
 		values[4] = 0
 	for k in values.size():

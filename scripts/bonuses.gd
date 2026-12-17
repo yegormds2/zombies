@@ -81,7 +81,7 @@ func on_kill(enemy,game):
 	var kind = roll_kind(rng.randf())
 	if kind>=0:
 		dropped_wave = wave
-		drop(kind,enemy.pos,enemy.ground)
+		drop(kind,enemy.pos,enemy.ground-enemy.flight)
 
 func drop(kind,pos,ground):
 	var item = drops[0]
@@ -162,7 +162,7 @@ func find_route(game):
 	# thresholds and stairs as the player and the crowd.
 	var goals = {}
 	for enemy in game.pool.live:
-		if enemy.kind!=enemy.BOSS:
+		if enemy.kind!=enemy.BOSS and enemy.flight<1.45:
 			goals[Vector2i(enemy.pos)] = enemy
 	if goals.is_empty():
 		return
@@ -195,7 +195,7 @@ func update_ally(dt,game):
 		var grid = game.grid
 		var offset = target.pos-ally_pos
 		var direct = clear_path(grid,ally_pos,target.pos,0.19)
-		if strike<=0 and direct and offset.length_squared()<0.81:
+		if strike<=0 and direct and offset.length_squared()<0.81 and target.flight<1.45:
 			target.hurt(target.hp)
 			game.eliminate(target,false,false)
 			game.audio.play("4",0.55)
@@ -212,7 +212,7 @@ func update_ally(dt,game):
 	ally.position = game.grid.at(ally_pos,0.96+0.05*sin(game.runtime*27))
 	ally.frame = 2 if strike>0 else (int(game.runtime*15)%2 if moving else 0)
 
-func fire(game):
+func fire(game,visual_only=false):
 	if not speaker_active() or shot>0 or game.grid.arena or game.waves.wave==10:
 		return
 	shot = 0.70
@@ -231,6 +231,9 @@ func fire(game):
 			continue
 		var axis = offset.normalized()
 		if game.grid.wall(p.pos,axis,dist,game.cam.position.y,height/maxf(0.001,dist))<dist:
+			continue
+		if visual_only:
+			enemy.flash = 0.09
 			continue
 		enemy.knockback = (axis if dist>0.001 else p.forward())*18
 		enemy.hurt(enemy.hp)

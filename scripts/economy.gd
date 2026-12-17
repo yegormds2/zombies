@@ -10,11 +10,11 @@ const ARMOR_UPGRADES = [700,1200]
 const SLOTS = {"S":1,"T":2,"R":3}
 const AMMO_STATIONS = ["M","Q"]
 const GRENADE = "GRENADE"
-const GRENADE_PRICE = 90
+const GRENADE_PRICE = 500
 # Clubgoer, runner, bouncer, mage, spider, fan, DJ. Keep the original
 # scoring scale so existing local records are still comparable.
-const KILL_CASH = [25,30,50,45,20,10,750]
-const KILL_SCORE = [100,125,190,170,85,120,2500]
+const KILL_CASH = [25,30,50,45,20,10,750,40]
+const KILL_SCORE = [100,125,190,170,85,120,2500,155]
 const HEAD_CASH = 10
 var points = 250
 var score = 0
@@ -87,6 +87,15 @@ func label(code,w,p,repair=false):
 	var next = p.armor_level+1
 	return ("BUY" if next==1 else "UPGRADE")+" ARMOR L%d / %d" % [next,p.ARMOR_CAP[next]]
 
+func pay(price,game):
+	if points < price:
+		game.notice("NEED  %d  MORE" % (price-points))
+		game.audio.play("click")
+		return false
+	points -= price
+	spent += price
+	return true
+
 func purchase(code,game,secondary=false):
 	if secondary:
 		if code in AMMO_STATIONS:
@@ -101,12 +110,8 @@ func purchase(code,game,secondary=false):
 		return
 	var price = cost(code,w,game.player,repair)
 	var item = label(code,w,game.player,repair)
-	if points < price:
-		game.notice("NEED  %d  MORE" % (price-points))
-		game.audio.play("click")
+	if not pay(price,game):
 		return
-	points -= price
-	spent += price
 	if code==GRENADE:
 		w.grenades += 1
 	elif game.grid.GATES.contains(code):

@@ -19,10 +19,29 @@ func banner(ui):
 	if out>=1:
 		return
 	var title = w.ANNOUNCEMENTS[upcoming][0]
+	if upcoming==15:
+		var slide = smoothstep(w.BANNER_DELAY,0.8,t)*(1-out)
+		if slide<=0:
+			return
+		var cy = 108-49*smoothstep(1.8,3.4,t)-100*(1-slide)
+		ui.box(19,cy-11,442,65,ui.GLASS)
+		for i in 30:
+			var y0 = cy-11+fposmod(i*19+t*54,49)
+			ui.text(27+i*14,y0,"01"[i%2],Color("235348"))
+		ui.box(19,cy-11,442,2,game.matrix.GREEN)
+		ui.box(19,cy+52,221,2,game.matrix.BLUE)
+		ui.box(240,cy+52,221,2,game.matrix.RED)
+		ui.center(cy+2,title,ui.INK,4)
+		ui.center(cy,title,game.matrix.GREEN,4)
+		ui.center(cy+37,"ONE CHOICE   /   TWO FUTURES",ui.PAPER)
+		return
 	var spider = upcoming==5
 	var duel = upcoming==10
 	var tint = Color("87ff69") if spider else (ui.SUN if duel else Color("d276ff"))
 	var icon = SPIDER if spider else (DJ if duel else MAGE)
+	if upcoming==11:
+		tint = Color("ff7538")
+		icon = preload("res://art/enemies/dragon0.png")
 	var rise = smoothstep(w.BANNER_DELAY,0.85,t)
 	if rise<=0:
 		return
@@ -43,6 +62,9 @@ func banner(ui):
 		var xx = x+s*(title.length()*12+27+roundi(out*105))
 		var yy = y+roundi(sin(pulse+s)*4)
 		var dims = Vector2(46,46) if duel else Vector2(39,52)
+		if upcoming==11:
+			cell = Vector2(96,64)
+			dims = Vector2(54,36)
 		if spider:
 			dims = Vector2(47,44)
 			ui.box(xx,0,1,maxi(0,yy+12),Color(tint,0.65*strength))
@@ -58,6 +80,8 @@ func banner(ui):
 		ui.text(px,py-1,title[i],Color(ui.PAPER,a*0.86),4)
 	if w.rest>0:
 		var tip = "JUMP THE BITE" if spider else ("DODGE THE BEAT" if duel else "STRAFE THE FIRE")
+		if upcoming==11:
+			tip = "DODGE THE BREATH  /  WATCH THE SKY"
 		ui.text(x-3*tip.length(),y+33,tip,Color(tint,strength))
 	elif duel:
 		warp(ui,1-out)
@@ -72,10 +96,6 @@ func warp(ui,amount):
 func stage_hud(ui):
 	var game = ui.game
 	var stage = game.stage
-	if stage.victory>0:
-		warp(ui,1-smoothstep(0,0.95,stage.victory))
-		ui.center(94,"SET OVER",ui.SUN,3)
-		return
 	var boss = stage.boss
 	var color = stage.COLORS[stage.phase]
 	ui.box(117,8,246,26,ui.GLASS)

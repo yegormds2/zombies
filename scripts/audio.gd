@@ -6,7 +6,7 @@ var cursor = 0
 const FADE_SECONDS = 0.65
 const CLUB_BPM = 128.0
 const BOSS_BPM = 160.0
-const CALLS = ["clubgoer","runner","bouncer","mage","spider","fan","dead_air"]
+const CALLS = ["clubgoer","runner","bouncer","mage","spider","fan","dead_air","dragon"]
 var calls = []
 var next_call = 0.0
 var repeat_after = []
@@ -17,8 +17,13 @@ var target_boss = 0.0
 const BANNER_TRACKS = {
 	"intro_spiders":preload("res://sound/intro_spiders.ogg"),
 	"intro_mages":preload("res://sound/intro_mages.ogg"),
+	"intro_dragons":preload("res://sound/intro_dragons.ogg"),
+	"intro_matrix":preload("res://sound/intro_matrix.ogg"),
 	"intro_boss":preload("res://sound/intro_boss.ogg"),
 }
+var preview
+var run_bpm = CLUB_BPM
+var in_matrix = false
 var menu_music
 var run_music
 var break_music
@@ -55,6 +60,8 @@ func setup():
 	for i in 12:
 		voices.append(voice())
 	# Keep the wave cue independent of the rotating combat sound pool.
+	preview = voice()
+	preview.finished.connect(apply_mix)
 	cue = voice()
 	banner_music = voice()
 	menu_music = loop_voice(preload("res://sound/afterglow.ogg"))
@@ -114,13 +121,14 @@ func enemy_call(kind,distance,now):
 
 func beats():
 	var track = boss_music if target_boss>0 else (break_music if target_break>0 else run_music)
-	var bpm = BOSS_BPM if target_boss>0 else CLUB_BPM
+	var bpm = BOSS_BPM if target_boss>0 else (CLUB_BPM if target_break>0 else run_bpm)
 	var seconds = track.get_playback_position()+AudioServer.get_time_since_last_mix()-output_latency
 	return maxf(0.0,seconds)*bpm/60.0
 
-func soundtrack(mode,back_to,intermission=false,boss=false):
-	var paused = mode in ["pause","perks","encore"] or (mode in ["guide","settings"] and back_to=="pause")
-	target = 1.0 if mode=="play" or paused else 0.0
+func soundtrack(mode,back_to,intermission=false,boss=false,matrix=false):
+	var paused = mode in ["pause","perks","defense","encore","confirm"] or (mode in ["guide","settings"] and back_to=="pause")
+	target = 1.0 if mode in ["play","benchmark"] or paused else 0.0
+	in_matrix = matrix and not intermission and target==1.0
 	target_level = 0.38 if paused else 1.0
 	target_break = 1.0 if target==1.0 and intermission else 0.0
 	target_boss = 1.0 if target==1.0 and boss and not intermission else 0.0
@@ -136,8 +144,8 @@ func soundtrack(mode,back_to,intermission=false,boss=false):
 	var incoming = menu_music
 	if target==1.0:
 		incoming = break_music if target_break==1.0 else (boss_music if target_boss==1.0 else run_music)
-	incoming.stream_paused = false
-	if not incoming.playing:
+	incoming.stream_paused = in_matrix
+	if not in_matrix and not incoming.playing:
 		incoming.play()
 	# Always settle the mix, even when two screen changes occur within a frame.
 	set_process(true)
@@ -158,7 +166,7 @@ func _process(dt):
 			boss_music.stop()
 		if target_break==0.0:
 			break_music.stop()
-		if target_break>0 or target_boss>0:
+		if target_break>0 or target_boss>0 or in_matrix:
 			# Keep the normal track's playhead through the entire boss fight.
 			run_music.stream_paused = true
 		set_process(false)
@@ -166,7 +174,8 @@ func _process(dt):
 func apply_mix():
 	# Equal-power crossfade. Only decode both streams during the transition.
 	var gain = music_gain*level
-	menu_music.volume_db = linear_to_db(maxf(0.00001,gain*cos(blend*PI*0.5)))
+	preview.volume_db = linear_to_db(maxf(0.00001,gain))
+	menu_music.volume_db = -100 if preview.playing else linear_to_db(maxf(0.00001,gain*cos(blend*PI*0.5)))
 	var game_gain = gain*sin(blend*PI*0.5)
 	var break_angle = break_blend*PI*0.5
 	var combat_gain = game_gain*cos(break_angle)

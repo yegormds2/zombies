@@ -29,6 +29,40 @@ var absorbed = 0
 var source = Vector2.ZERO
 var pain = 0.0
 var velocity = Vector2.ZERO
+var sliding = 0.0
+var slide_end = false
+var slide_delay = 0.0
+var slide_dir = Vector2.ZERO
+var crouched = false
+var fire_slide = false
+
+func cancel_slide():
+	sliding = 0
+	slide_end = false
+	slide_delay = 0
+	crouched = false
+
+func travel(dt,grid,move,speed,crouch,sprint):
+	slide_end = false
+	slide_delay = maxf(0,slide_delay-dt)
+	if crouch and not crouched and sprint and move.length()>0.45 and lift==0 and slide_delay<=0:
+		sliding = 0.86 if fire_slide else 0.51
+		slide_dir = move.normalized()
+		slide_delay = sliding+0.85
+	crouched = crouch
+	if sliding<=0:
+		velocity = velocity.move_toward(move*speed,dt*48)
+		pos = grid.slide(pos,velocity*dt,0.23)
+		return
+	slide_dir = slide_dir.lerp(move,dt*1.4).normalized()
+	var fraction = sliding/(0.86 if fire_slide else 0.51)
+	velocity = slide_dir*lerpf(4.2,14.8 if fire_slide else 11.2,fraction)
+	var before = pos
+	pos = grid.slide(pos,velocity*minf(dt,sliding),0.23)
+	sliding = maxf(0,sliding-dt)
+	if pos.distance_squared_to(before)<0.00001:
+		sliding = 0
+	slide_end = sliding==0
 
 func forward():
 	return Vector2(sin(yaw),-cos(yaw))
@@ -74,6 +108,7 @@ func update(dt, grid, audio,aim=0.0,pad=null):
 	venom = maxf(0,venom-dt)
 	kick *= exp(-14*dt)
 	if dance>0:
+		cancel_slide()
 		dance = maxf(0.0,dance-dt)
 		if dance<0.00001:
 			dance = 0
@@ -84,7 +119,7 @@ func update(dt, grid, audio,aim=0.0,pad=null):
 		bob = 0
 		eye = 1.55
 		return
-	var crouch = Input.is_physical_key_pressed(KEY_CTRL) or (pad!=null and pad.pressed(JOY_BUTTON_B))
+	var crouch = Input.is_physical_key_pressed(KEY_ALT) or (pad!=null and pad.pressed(JOY_BUTTON_B))
 	var sprint = Input.is_physical_key_pressed(KEY_SHIFT) or (pad!=null and pad.pressed(JOY_BUTTON_LEFT_STICK))
 	var speed = 2.35 if crouch else (6.55 if sprint else 4.35)
 	speed = lerpf(speed,minf(speed,3.2),aim)*speed_factor
@@ -94,22 +129,23 @@ func update(dt, grid, audio,aim=0.0,pad=null):
 	var movement = Vector2(x,y).normalized()
 	if pad!=null:
 		movement = (movement+pad.centered(pad.move)).limit_length()
-	velocity = velocity.move_toward(movement.rotated(yaw)*speed,dt*48)
-	pos = grid.slide(pos,velocity*dt,0.23)
+	travel(dt,grid,movement.rotated(yaw),speed,crouch,sprint)
 	ground = grid.elevation(pos.y)
 	var jump = Input.is_physical_key_pressed(KEY_SPACE) or (pad!=null and pad.pressed(JOY_BUTTON_A))
-	if lift == 0 and jump and not crouch:
+	if lift == 0 and jump and not crouch and sliding<=0:
 		vy = 5.2
 	vy -= dt*17
 	lift = maxf(0,lift+vy*dt)
 	if lift == 0:
 		vy = 0
-	eye = move_toward(eye,0.93 if crouch else 1.55,dt*5)
+	eye = move_toward(eye,0.72 if sliding>0 else (0.93 if crouch else 1.55),dt*7)
 	motion = velocity.length()/6.55 if lift == 0 else 0.0
 	bob = motion*lerpf(1.0,0.14,aim)
 	var before = int(stride/PI)
 	stride += motion*dt*12
-	if int(stride/PI) != before:
+	if sliding>0:
+		bob *= 0.1
+	elif int(stride/PI) != before:
 		audio.play("step",0.36)
 
 func camera(cam):

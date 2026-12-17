@@ -8,13 +8,17 @@ func scan(game):
 	var grid = game.grid
 	var best = 2.45
 	code = ""
-	prompt = ""
+	prompt = game.defense.scan(game)
+	if prompt!="":
+		code = "service"
+		if p.pitch < -0.25:
+			return
 	if grid.arena:
 		return
-	for table in [grid.doors,grid.shops,grid.BAR]:
-		if table==grid.BAR and p.pos.y<10:
-			continue
+	for table in [grid.doors,grid.shops,grid.BAR,grid.DEFENSE]:
 		for tile in table:
+			if table==grid.BAR and p.pos.y<tile.y+1:
+				continue
 			var offset = grid.center(tile)-p.pos
 			var dist = offset.length()
 			if dist > best or offset.normalized().dot(p.forward()) < 0.59:
@@ -25,7 +29,11 @@ func scan(game):
 				continue
 			best = dist
 			code = table[tile]
-	if code=="perks":
+	if code=="service":
+		return
+	if code=="defense":
+		prompt = game.defense.shop_prompt(game.pad.active)
+	elif code=="perks":
 		prompt = "[E]   BARTENDER   /   BUY PERKS"
 	elif code != "":
 		var bank = game.money

@@ -29,8 +29,10 @@ const GLASS = Color("0b071edc")
 const LEVEL_COLORS = [Color("80ff87"),SUN,Color("ff505e")]
 const TAGLINES = ["ENJOY THE PARTY","FEEL THE PRESSURE","WELCOME TO HELL"]
 const MENUS = {
+	"maps":["CLUB NOVA","BACK"],
 	"difficulty":Difficulty.NAMES+["BACK"],
-	"main":["PLAY","HOW TO PLAY","SETTINGS","RECORDS","BENCHMARK","QUIT"],
+	"main":["PLAY","PROFILE","HOW TO PLAY","SETTINGS","RECORDS","BENCHMARK","ENEMIES","MUSIC","QUIT"],
+	"confirm":["YES","NO"],
 	"pause":["RESUME","SETTINGS","HOW TO PLAY","RESTART","MAIN MENU"],
 	"over":["RETRY","MAIN MENU"],
 	"encore":["KEEP PLAYING","BANK SCORE"],"cleared":["RETRY","MAIN MENU"],
@@ -38,7 +40,22 @@ const MENUS = {
 }
 var game
 var showtime = preload("res://scripts/show.gd").new()
+var profile = preload("res://scripts/profile_menu.gd").new()
 var index = 0
+var music = preload("res://scripts/music.gd").new()
+var gallery = preload("res://scripts/gallery.gd").new()
+
+func _ready():
+	var night = Sprite2D.new()
+	night.centered = false
+	night.show_behind_parent = true
+	night.texture = preload("res://art/skyline.png")
+	night.material = ShaderMaterial.new()
+	night.material.shader = preload("res://scripts/night.gdshader")
+	night.material.set_shader_parameter("palms",preload("res://art/palms.png"))
+	night.name = "Night"
+	add_child(night)
+	profile.setup(self)
 
 func box(x,y,w,h,c):
 	draw_rect(Rect2(x,y,w,h),c)
@@ -55,6 +72,14 @@ func center(y,value,c=PAPER,s=1):
 	text(240-value.length()*3*s,y,value,c,s)
 
 func count():
+	if game.mode=="music":
+		return music.BACK+1
+	if game.mode=="enemies":
+		return gallery.NAMES.size()+1
+	if game.mode=="profile":
+		return profile.BACK+1
+	if game.mode=="defense":
+		return game.defense.NAMES.size()+1
 	if game.mode=="perks":
 		return game.perks.NAMES.size()+1
 	if game.mode=="settings":
@@ -63,49 +88,113 @@ func count():
 
 func bounds(i):
 	match game.mode:
-		"perks":
+		"music": return music.bounds(i)
+		"enemies": return gallery.bounds(i)
+		"confirm": return Rect2(147+96*i,147,90,23)
+		"profile": return profile.bounds(i)
+		"maps":
+			return Rect2(108,55,264,45) if i==0 else Rect2(158,220,164,18)
+		"perks","defense":
 			if i==count()-1:
 				return Rect2(334,229,80,17)
-			return Rect2(66,48+i*33,348,40 if i==game.perks.WIDOW else 30)
+			if game.mode=="defense":
+				return Rect2(66,49+i*58,348,52)
+			return Rect2(66,44+i*30,348,28)
 		"difficulty":
 			if i==count()-1:
 				return Rect2(158,220,164,18)
 			return Rect2(108,61+i*49,264,42)
-		"main": return Rect2(22,119+19*i,154,16)
+		"main": return Rect2(22,116+14*i,154,13)
 		"pause": return Rect2(158,93+22*i,164,18)
 		"over","encore","cleared": return Rect2(158,184+22*i,164,18)
 		"settings": return Rect2(95,37+13*i,290,12)
 	return Rect2(158,220,164,18)
 
-func pointer(click,dir):
+func pointer(screen_position,click,dir):
+	var point = to_local(screen_position)
+	if game.mode=="profile" and profile.name_field.visible:
+		if not click or bounds(profile.NAME).has_point(point):
+			return
+		profile.finish_edit(true)
+		queue_redraw()
 	for i in count():
-		if bounds(i).has_point(get_local_mouse_position()):
+		if bounds(i).has_point(point):
 			index = i
 			queue_redraw()
 			if click:
+				if game.mode=="music":
+					if i==music.TEMPO:
+						dir = -1 if point.x<263 else 1
+					elif i<=music.CUSTOM:
+						dir = 1 if point.x>=335 else 0
+				if game.mode=="profile":
+					if i==profile.SELECT and point.x<350:
+						dir = -1
+					elif i in [profile.JACKET,profile.LIGHT] and point.x>=285:
+						var swatch = clampi(floori((point.x-285)/23),0,5)
+						dir = swatch-(profile.skin.x if i==profile.JACKET else profile.skin.y)
 				activate(dir)
 			return
 
 func keypress(key):
+	if game.mode=="profile" and profile.name_field.visible:
+		if key==KEY_ENTER:
+			profile.finish_edit(true)
+			queue_redraw()
+		return
 	if count()==0:
+		return
+	if key in [KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D]:
+		var direction = -1 if key in [KEY_LEFT,KEY_A] else 1
+		if game.mode=="confirm":
+			index = 1-index
+		elif game.mode=="enemies":
+			index = posmod(index+direction,count())
+		elif game.mode=="music" and (index==music.TEMPO or (index<=music.CUSTOM and direction>0)):
+			activate(direction)
+	if game.mode=="enemies" and key in [KEY_UP,KEY_W,KEY_DOWN,KEY_S]:
+		index = gallery.vertical(index,key in [KEY_DOWN,KEY_S])
+		queue_redraw()
 		return
 	match key:
 		KEY_UP,KEY_W: index = posmod(index-1,count())
 		KEY_DOWN,KEY_S: index = (index+1)%count()
 		KEY_LEFT,KEY_A:
-			if game.mode=="settings":
+			if game.mode=="settings" or (game.mode=="profile" and index in [profile.SELECT,profile.JACKET,profile.LIGHT]):
 				activate(-1)
 		KEY_RIGHT,KEY_D:
-			if game.mode=="settings":
+			if game.mode=="settings" or (game.mode=="profile" and index in [profile.SELECT,profile.JACKET,profile.LIGHT]):
 				activate(1)
-		KEY_SPACE,KEY_ENTER,KEY_KP_ENTER: activate(1)
+		KEY_SPACE,KEY_ENTER,KEY_KP_ENTER: activate(0 if game.mode=="music" else 1)
 	queue_redraw()
 
 func activate(dir):
-	if game.mode=="perks":
+	if game.mode=="music":
+		music.activate(game,dir)
+		return
+	if game.mode=="enemies":
+		if index==gallery.NAMES.size():
+			game.menu("main")
+		else:
+			gallery.opened = index
+			if index==gallery.MARSHAL:
+				game.audio.play("warp",0.6)
+			else:
+				game.audio.enemy_call(index,2,Time.get_ticks_msec()*0.001)
+		return
+	if game.mode=="confirm":
+		game.answer(index==0)
+		return
+	if game.mode=="profile":
+		game.audio.play("click",0.52)
+		profile.activate(self,dir)
+		return
+	if game.mode in ["perks","defense"]:
 		if dir>0:
 			if index==count()-1:
 				game.menu("play")
+			elif game.mode=="defense":
+				game.defense.buy(game,index)
 			else:
 				game.perks.buy(index,game)
 			queue_redraw()
@@ -120,25 +209,54 @@ func activate(dir):
 			game.settings.apply(game)
 		return
 	match MENUS[game.mode][index]:
-		"PLAY":
-			game.back_to = "main"
-			game.menu("difficulty")
+		"PLAY": game.menu("maps")
+		"PROFILE": game.menu("profile")
+		"CLUB NOVA": game.menu("difficulty")
 		"EASY","NORMAL","HARD":
 			game.save.choose(index)
 			game.start()
-		"RESTART","RETRY": game.start()
+		"RESTART","RETRY": game.confirm("restart")
+		"ENEMIES": game.menu("enemies")
+		"MUSIC": game.menu("music")
 		"RESUME","KEEP PLAYING": game.menu("play")
 		"BANK SCORE": game.finish_run()
 		"SETTINGS","RECORDS","HOW TO PLAY":
 			game.back_to = game.mode
 			game.menu({"SETTINGS":"settings","RECORDS":"stats","HOW TO PLAY":"guide"}[MENUS[game.mode][index]])
 		"BENCHMARK": game.start(true)
-		"MAIN MENU": game.menu("main")
+		"MAIN MENU":
+			if game.mode=="pause":
+				game.confirm("main")
+			else:
+				game.menu("main")
 		"QUIT": game.shutdown()
-		"BACK": game.menu("main" if game.mode=="results" else game.back_to)
+		"BACK": game.back()
+
+func map_rows():
+	# Only the playable map and Back participate in input navigation.
+	var rect = bounds(0)
+	var active = index==0
+	draw_rect(rect,ICE if active else Color("201334"))
+	draw_texture_rect(DUSK,Rect2(110,57,73,41),false)
+	text(195,64,"CLUB NOVA",INK if active else ICE,2)
+	text(195,85,"MIAMI  /  1986",INK if active else DIM)
+	if active:
+		text(352,70,">",INK,2)
+	for i in 5:
+		var y = 105+i*22
+		box(108,y,264,19,Color("201334"))
+		draw_rect(Rect2(119,y+4,7,7),DIM,false,1)
+		box(117,y+8,11,7,DIM)
+		box(122,y+10,1,3,INK)
+		text(138,y+6,"MAP %02d" % (i+2),DIM)
+		text(277,y+6,"IN DEVELOPMENT",DIM)
 
 func buttons():
-	for i in count():
+	var first = 0
+	if game.mode=="maps":
+		map_rows()
+		first = 1
+	for i in range(first,count()):
 		var rect = bounds(i)
 		var x = rect.position.x
 		var y = rect.position.y
@@ -177,9 +295,19 @@ func rows(labels,values,y):
 		text(353-6*v.length(),y+i*17,v,ICE)
 
 func badge(i,x,y,size,tint=Color.WHITE):
+	if i==game.perks.FIRE_SLIDE:
+		var step = size/8.0
+		box(x,y,size,size,Color("521529"))
+		for j in 6:
+			var h = [3,5,4,7,5,3][j]
+			box(x+(j+1)*step,y+(8-h)*step,step,(h-1)*step,Color("ff6326"))
+			if j in [2,3,4]:
+				box(x+(j+1)*step,y+5*step,step,2*step,SUN)
+		return
 	draw_texture_rect_region(BADGES,Rect2(x,y,size,size),Rect2(i*16,0,16,16),tint)
 
-func perk_menu():
+func shop_menu():
+	var defense = game.mode=="defense"
 	var perks = game.perks
 	var cash = game.money.points
 	box(0,0,480,270,Color("07031ba6"))
@@ -187,8 +315,29 @@ func perk_menu():
 	box(56,13,368,2,ROSE)
 	box(56,254,368,2,ICE)
 	text(66,23,"NOVA",ROSE,2)
-	text(126,23,"PERK BAR",PAPER,2)
+	text(126,23,"DEFENSE" if defense else "PERK BAR",PAPER,2)
 	text(323,23,"$%06d" % cash,SUN,2)
+	var hint = "A BUY" if game.pad.active else "ENTER / CLICK TO BUY"
+	var missing = 0
+	if defense:
+		defense_rows()
+		if index<game.defense.NAMES.size():
+			missing = game.defense.PRICES[index][0]-cash
+	else:
+		perk_rows()
+		hint += "   +   LASTS THIS RUN"
+		if index<perks.NAMES.size() and not perks.owned[index]:
+			missing = perks.PRICE[index]-cash
+	if missing>0:
+		hint = "NEED $%d MORE" % missing
+	text(66,234,hint,DIM)
+	var back = index==count()-1
+	draw_rect(bounds(count()-1),ICE if back else Color("251b42"))
+	text(344,234,"B / BACK" if game.pad.active else "ESC / BACK",INK if back else ICE)
+
+func perk_rows():
+	var perks = game.perks
+	var cash = game.money.points
 	for i in perks.NAMES.size():
 		var row = bounds(i)
 		var y = row.position.y
@@ -200,18 +349,40 @@ func perk_menu():
 		badge(i,74,y+3,24)
 		text(106,y+5,perks.NAMES[i],c)
 		text(106,y+17,perks.INFO[i],PAPER)
-		if i==perks.WIDOW:
-			text(106,y+28,"WEB LASTS 5S  /  RECHARGES IN 25S",c)
 		var price = perks.PRICE[i]
 		var tag = "OWNED" if perks.owned[i] else "$"+str(price)
 		text(405-tag.length()*6,y+5,tag,c if perks.owned[i] else (SUN if cash>=price else ROSE))
-	var hint = "ENTER / CLICK TO BUY   +   LASTS THIS RUN"
-	if index<perks.NAMES.size() and not perks.owned[index] and perks.PRICE[index]>cash:
-		hint = "NEED $%d MORE" % (perks.PRICE[index]-cash)
-	text(66,234,hint,DIM)
-	var back = index==count()-1
-	draw_rect(bounds(count()-1),ICE if back else Color("251b42"))
-	text(344,234,"ESC / BACK",INK if back else ICE)
+
+func defense_rows():
+	var shop = game.defense
+	var controls = ["LEFT","RIGHT"] if game.pad.active else ["T","B"]
+	var details = ["AUTO FIRE  /  UPGRADE RANGE AND DAMAGE","SLOWS AND HURTS ENEMIES  /  REPAIRABLE"]
+	for i in shop.NAMES.size():
+		var rect = bounds(i)
+		var y = rect.position.y
+		var color = shop.COLORS[i]
+		draw_rect(rect,Color("392452") if index==i else Color("1d1234"))
+		if index==i:
+			draw_rect(rect,color,false,1)
+		box(66,y,3,rect.size.y,color)
+		if i==shop.TURRET:
+			box(76,y+18,15,9,color)
+			box(91,y+20,8,3,color)
+			box(81,y+27,5,6,color)
+			box(76,y+33,15,3,color)
+		elif i==shop.WIRE:
+			for x in [75,95]:
+				box(x,y+17,3,20,color)
+			for h in [21,30]:
+				box(76,y+h,21,2,color)
+				text(81,y+h-3,"XX",color)
+		text(106,y+7,shop.NAMES[i],color)
+		text(106,y+21,details[i],PAPER)
+		var price = shop.PRICES[i][0]
+		var tag = "$"+str(price)
+		var info = "IN PACK  %d    /    [%s] PLACE" % [shop.stock[i],controls[i]]
+		text(106,y+35,info,DIM)
+		text(405-tag.length()*6,y+7,tag,SUN if game.money.points>=price else ROSE)
 
 func perk_hud():
 	var perks = game.perks
@@ -231,30 +402,56 @@ func menus():
 	var mode = game.mode
 	var s = game.save
 	var level = s.difficulty
-	if mode=="perks":
-		perk_menu()
+	if mode=="music":
+		music.draw(self)
+		return
+	if mode=="enemies":
+		gallery.draw(self)
+		return
+	if mode=="confirm":
+		box(0,0,480,270,Color("09051fc2"))
+		box(117,88,246,96,INK)
+		box(117,88,246,2,ROSE)
+		center(100,"ARE YOU SURE?",PAPER,2)
+		var prompt = {"restart":"RESTART THIS RUN","quit":"QUIT THE GAME","main":"RETURN TO MAIN MENU"}
+		center(127,prompt[game.confirmation],DIM)
+		for i in MENUS.confirm.size():
+			var r = bounds(i)
+			draw_rect(r,ICE if index==i else Color("261943"))
+			var label = MENUS.confirm[i]
+			text(r.get_center().x-label.length()*3,r.position.y+8,label,INK if index==i else PAPER)
+		return
+	if mode=="profile":
+		profile.draw(self)
+		return
+	if mode in ["perks","defense"]:
+		shop_menu()
 		return
 	if mode=="main":
-		draw_texture(DUSK,Vector2.ZERO)
 		draw_texture(LOGO,Vector2(15,26))
 		text(23,12,"MIAMI   /   1986",ICE)
 		text(23,105,"CLUB NOVA   +   ENDLESS SURVIVAL",SUN)
+		box(282,12,184,24,GLASS)
+		box(282,12,4,24,s.LIGHTS[s.light])
+		profile.draw_name(self,295,28,165,s.profile_name(s.active),PAPER)
 		text(24,247,"BEST  %06d" % s.stat(level,"score"),DIM)
 		center(247,Difficulty.NAMES[level],LEVEL_COLORS[level])
 		text(347,247,"WAVE RECORD  %02d" % s.stat(level,"wave"),PAPER)
 	elif mode=="benchmark":
+		hud()
+		vignette(game.player.pain)
 		box(0,0,480,24,GLASS)
-		center(8,"BENCHMARK   /   %02d INFECTED   /   ESC TO STOP" % game.pool.live.size(),ICE)
+		center(8,"BENCHMARK  /  %s  /  %02d ENEMIES  /  ESC TO STOP" % [game.bench.ZONES[game.bench.phase],game.pool.live.size()],ICE)
 		box(0,22,480*game.bench.elapsed/9.5,2,ROSE)
 		return
 	else:
-		if mode not in ["pause","over","encore","cleared"]:
-			draw_texture(DUSK,Vector2.ZERO)
 		box(0,0,480,270,Color("07031bc4"))
 		box(82,14,316,239,GLASS)
 		box(82,14,316,2,ROSE)
 		box(82,252,316,1,ICE)
 		match mode:
+			"maps":
+				center(30,"SELECT MAP",ICE,2)
 			"difficulty":
 				center(30,"SELECT DIFFICULTY",ICE,2)
 			"settings":
@@ -265,6 +462,7 @@ func menus():
 				center(69,"WAVE %02d   /   %d KILLS" % [game.waves.wave,game.money.kills])
 			"encore":
 				center(36,"DEAD AIR DEFEATED",ICE,2)
+				center(58,"BOSS BONUS   +$2000",SUN)
 				center(74,"CONTINUE TO WAVE 11 OR BANK THIS RUN.")
 				rows(["SCORE","WAVE","KILLS"],[game.money.score,game.waves.wave,game.money.kills],100)
 			"over","cleared":
@@ -274,6 +472,7 @@ func menus():
 				center(236,"R  /  QUICK RETRY",SUN)
 			"stats":
 				center(39,"LOCAL RECORDS",ICE,2)
+				profile.draw_name(self,108,72,260,s.profile_name(s.active),PAPER)
 				var columns = [228,270,330,376]
 				var keys = ["score","wave","kills","runs"]
 				text(108,82,"MODE",DIM)
@@ -289,7 +488,7 @@ func menus():
 						text(columns[col]-value.length()*6,y,value,PAPER)
 			"guide":
 				center(30,"HOW TO PLAY",ICE,2)
-				var lines = ["SURVIVE THE NIGHT. AIM HIGH FOR DOUBLE DAMAGE.","GOLD BOXES GIVE AMMO. WALK OVER THEM.","HP RETURNS AFTER 5 SECONDS WITHOUT DAMAGE.","WASD   MOVE     SHIFT  RUN    CTRL  CROUCH","SPACE  JUMP     RMB    AIM    LMB   ATTACK","R      RELOAD   1-5 / WHEEL   SWITCH","E      BUY      ESC    PAUSE  F11   SCREEN","ARMOR  E BUY / UPGRADE    F REPAIR","G      THROW GRENADE    F BUY AT AMMO","STAIRS BEHIND SPAWN / 2F VIP / 3F POOL","BAR - SHOTGUN   YARD - RIFLE   VOLT - MOD / BLAST","SPIDERS SLOW YOU. JUMP TO DODGE BITES.","MAGE RAISING FIRE? STRAFE TO EVADE.","E AT THE STAND RIGHT OF THE DJ FOR PERKS."]
+				var lines = ["SURVIVE THE NIGHT. AIM HIGH FOR DOUBLE DAMAGE.","GOLD BOXES GIVE AMMO. WALK OVER THEM.","HP RETURNS AFTER 5 SECONDS WITHOUT DAMAGE.","WASD   MOVE     SHIFT  RUN    ALT   CROUCH","SPACE  JUMP     RMB    AIM    LMB   ATTACK","R      RELOAD   1-5 / WHEEL   SWITCH","E      BUY      ESC    PAUSE  F11   SCREEN","ARMOR  E BUY / UPGRADE    F REPAIR","G      THROW GRENADE    F BUY AT AMMO","STAIRS BEHIND SPAWN / 2F VIP / 3F POOL","BAR - SHOTGUN   YARD - RIFLE   VOLT - MOD / BLAST","SPIDERS SLOW YOU. JUMP TO DODGE BITES.","MAGE RAISING FIRE? STRAFE TO EVADE.","PERKS: E AT THE BAR IN THE 2F VIP EAST WING."]
 				if game.pad.active:
 					lines[3] = "LS  MOVE   RS  LOOK   CLICK LS  SPRINT"
 					lines[4] = "A   JUMP   B   CROUCH   LT AIM   RT FIRE"
@@ -297,15 +496,17 @@ func menus():
 					lines[6] = "R3  BUY / OPEN   MENU  PAUSE"
 					lines[7] = "R3  BUY ARMOR   D-PAD DOWN  REPAIR"
 					lines[8] = "Y   THROW GRENADE   D-PAD DOWN AT AMMO"
-					lines[13] = "R3 AT THE STAND RIGHT OF THE DJ FOR PERKS."
+					lines[13] = "PERKS: R3 AT THE BAR IN THE 2F VIP EAST WING."
+				lines.append("3F DEFENSE: D-PAD LEFT TURRET / RIGHT WIRE" if game.pad.active else "3F DEFENSE: T PLACE TURRET / B PLACE WIRE")
+				lines.append("SPRINT + B TO SLIDE" if game.pad.active else "SHIFT + MOVE + ALT   SLIDE")
 				for i in lines.size():
-					text(101,53+11*i,lines[i],SUN if i in [0,8,13] else PAPER)
+					text(101,50+11*i,lines[i],SUN if i in [0,8,13,14] else PAPER)
 			"results":
 				center(34,"BENCHMARK",ICE,2)
-				text(100,75,"ENEMIES   AVG FPS   MIN FPS    P95 MS   RSS MB",SUN)
+				text(94,75,"ZONE          MOBS  AVG FPS  MIN FPS   P95 MS  MB",SUN)
 				for i in game.bench.rows.size():
 					var r = game.bench.rows[i]
-					text(100,95+20*i,"%2d       %7.1f   %7.1f   %7.2f   %6.1f" % [r.enemies,r.avg_fps,r.min_fps,r.p95_ms,r.peak_sampled_rss_kib/1024.0])
+					text(94,95+20*i,"%-12s  %2d  %7.1f  %7.1f  %7.2f %4d" % [r.zone,r.enemies,r.avg_fps,r.min_fps,r.p95_ms,roundi(r.peak_sampled_rss_kib/1024.0)])
 				center(177,"SAVED  /  USER://BENCHMARK.JSON" if game.bench.saved else "SAVE FAILED",ICE)
 				center(193,"FPS LIMIT AND VSYNC FOLLOW SETTINGS",DIM)
 	buttons()
@@ -349,8 +550,30 @@ func gun():
 	var tier = w.level[w.slot]
 	var texture = WEAPON_TEXTURES[w.slot] if tier==0 else MOD_TEXTURES[w.slot]
 	var source = Rect2(Vector2(frame*FRAME_SIZE.x,maxi(0,tier-1)*FRAME_SIZE.y),FRAME_SIZE)
-	var dest = Rect2(tip-PIVOT*VIEW_SCALE,FRAME_SIZE*VIEW_SCALE)
+	var recoil = game.player.kick if w.slot!=4 else 0.0
+	var scale_factor = VIEW_SCALE*(1.0+recoil*0.56)
+	var dest = Rect2(tip-PIVOT*scale_factor,FRAME_SIZE*scale_factor)
 	draw_texture_rect_region(texture,dest,source)
+	# Follow the wrist anchors used by tools/art.py through all eight aim poses.
+	if w.slot in [1,2,3]:
+		sleeve(dest.position,Vector2(54,56),-1,scale_factor)
+	var wrist = Vector2(80,75)
+	if w.slot!=4:
+		var aim = frame/7.0
+		wrist.x = 72+roundi([19,26,22,24][w.slot]*(1-aim))
+		wrist.y = [65,76,68,74][w.slot]+16-roundi(11*aim)
+	sleeve(dest.position,wrist,1,scale_factor)
+
+func sleeve(origin,wrist,side,scale_factor):
+	var save = game.save
+	var coat = save.JACKETS[save.jacket]
+	var neon = save.LIGHTS[save.light]
+	draw_set_transform(origin+wrist*scale_factor,0,Vector2(side,1)*scale_factor)
+	draw_colored_polygon(PackedVector2Array([Vector2(-2,25),Vector2(19,14),Vector2(30,31),Vector2(4,43)]),coat)
+	draw_line(Vector2(-1,26),Vector2(20,15),neon,3)
+	draw_line(Vector2(2,33),Vector2(23,22),coat.darkened(0.5),4)
+	draw_line(Vector2(4,35),Vector2(26,24),coat.lightened(0.28),1)
+	draw_set_transform(Vector2.ZERO)
 
 func bonus_hud(bonuses,p):
 	var y = 87
@@ -375,13 +598,22 @@ func bonus_hud(bonuses,p):
 			draw_arc(center_point,radius,PI*0.07,PI*1.93,36,c,2)
 
 func hud():
+	var matrix = game.matrix
+	if matrix.seated():
+		matrix.display.desk(self,matrix)
+		return
+	if game.stage.ride.state!=game.stage.ride.OFF:
+		game.stage.ride.hud(self)
+		return
 	var w = game.weapon
 	var p = game.player
 	var waves = game.waves
 	game.effects.draw(self,game.cam)
 	var bonuses = game.bonuses
 	var speaker = bonuses.speaker_active()
-	if p.dance<=0 and not speaker:
+	if matrix.has_launcher():
+		matrix.display.launcher(self)
+	elif p.dance<=0 and not speaker and matrix.state!=matrix.PHONE_CALL:
 		gun()
 	bonus_hud(bonuses,p)
 	if game.settings.values[4]:
@@ -395,10 +627,7 @@ func hud():
 		var left = tip-bearing*6+bearing.orthogonal()*5
 		var right = tip-bearing*6-bearing.orthogonal()*5
 		draw_colored_polygon(PackedVector2Array([tip,left,right]),ROSE)
-		var red = Color(1,0.06,0.19,p.pain*0.58)
-		for j in 4:
-			draw_rect(Rect2(j*3,j*3,480-j*6,270-j*6),red,false,3)
-			red.a *= 0.63
+
 	var gap = 3+round(p.motion*2+p.kick*32)
 	if w.aim>=0.75:
 		box(238,133,4,4,INK)
@@ -422,8 +651,8 @@ func hud():
 				center(51,"LS MOVE   RS LOOK   RT FIRE   LT AIM   R3 BUY",PAPER)
 			else:
 				center(51,"WASD  MOVE   LMB  FIRE   RMB  AIM   G  GRENADE   E  BUY",PAPER)
-	text(16,29,"ON AIR" if game.grid.arena else "%02d LEFT" % remaining,DIM)
-	var floor_name = "THE VOID" if game.grid.arena else "1F  NOVA"
+	text(16,29,"MATRIX" if matrix.active() else ("ON AIR" if game.grid.arena else "%02d LEFT" % remaining),DIM)
+	var floor_name = "NEW YORK" if matrix.active() else ("THE VOID" if game.grid.arena else "1F  NOVA")
 	if p.pos.y>=56:
 		floor_name = "3F  POOL"
 	elif p.pos.y>=48:
@@ -446,6 +675,11 @@ func hud():
 	text(374,14,"$%06d" % game.money.points,SUN,2)
 	box(368,34,103,15,GLASS)
 	text(374,38,"[G] GRENADES %d/%d" % [w.grenades,w.GRENADE_CAP],ICE if w.grenades else DIM)
+	var stock = game.defense.stock
+	if stock[0]+stock[1]>0:
+		box(368,50,103,24,GLASS)
+		text(374,53,"%s TURRET %d" % ["[LEFT]" if game.pad.active else "[T]",stock[0]],SUN)
+		text(374,63,"%s WIRE %d" % ["[RIGHT]" if game.pad.active else "[B]",stock[1]],ICE)
 	if p.armor_level>0:
 		box(9,211,110,18,GLASS)
 		text(15,214,"ARMOR %d   %03d/%03d" % [p.armor_level,p.armor,p.armor_max()],ICE if p.armor else SUN)
@@ -469,19 +703,25 @@ func hud():
 		text(387,217,game.pickups.message,SUN)
 	box(333,230,138,31,GLASS)
 	box(469,230,2,31,ICE)
-	text(339,234,"SUPER SPEAKER" if speaker else w.NAMES[w.slot]+"  +"+str(w.level[w.slot]),ICE if speaker else w.accent())
-	if speaker:
+	var weapon_label = "SUPER SPEAKER" if speaker else w.NAMES[w.slot]+"  +"+str(w.level[w.slot])
+	if matrix.has_launcher():
+		text(339,234,"RPG / HEAVY",matrix.GREEN)
+	else:
+		text(339,234,weapon_label,ICE if speaker else w.accent())
+	if matrix.has_launcher():
+		text(339,245,"01",SUN,2)
+	elif speaker:
 		text(339,245,"BASS",PAPER,2)
 	elif w.slot==4:
 		text(339,245,"MELEE",PAPER,2)
 	else:
 		text(339,245,"%02d / %03d" % [w.mags[w.slot],w.reserve[w.slot]],SUN if w.mags[w.slot]<=3 else PAPER,2)
-	if not speaker and w.blast_mod[w.slot]:
+	if not speaker and not matrix.has_launcher() and w.blast_mod[w.slot]:
 		text(435,248,"BLAST",SUN)
-	if not speaker and p.dance<=0 and w.loading>0:
+	if not matrix.has_launcher() and not speaker and p.dance<=0 and w.loading>0:
 		center(158,"RELOADING",PAPER)
 		box(211,168,58*(1-w.loading/w.reload_duration()),2,ICE)
-	elif not speaker and p.dance<=0 and w.slot!=4 and w.mags[w.slot]==0:
+	elif not matrix.has_launcher() and not speaker and p.dance<=0 and w.slot!=4 and w.mags[w.slot]==0:
 		center(158,"R  RELOAD" if w.reserve[w.slot]>0 else "EMPTY  /  5  BLADE",SUN)
 	if game.interaction.prompt!="":
 		var t = game.interaction.prompt
@@ -490,7 +730,9 @@ func hud():
 	if game.timer>0:
 		var special_break = waves.rest>0 and waves.ANNOUNCEMENTS.has(waves.wave+1)
 		center(112 if special_break else 67,game.message,SUN)
-	if game.grid.arena:
+	if matrix.active():
+		matrix.display.combat(self,matrix)
+	elif game.grid.arena:
 		showtime.stage_hud(self)
 	if waves.cache.visible:
 		var offset = waves.CACHE_POS-p.pos
@@ -500,11 +742,24 @@ func hud():
 		draw_colored_polygon(PackedVector2Array([tip+dir*7,tip-dir*4+dir.orthogonal()*4,tip-dir*4-dir.orthogonal()*4]),SUN)
 	showtime.banner(self)
 
+func vignette(pain):
+	if pain<=0:
+		return
+	for i in 32:
+		var fade = 1.0-i/32.0
+		var red = Color(0.97,0.015,0.07,clampf(pain/0.48,0,1)*0.72*fade*fade)
+		var d = i*2
+		box(d,d,480-2*d,2,red)
+		box(d,268-d,480-2*d,2,red)
+		box(d,d+2,2,266-2*d,red)
+		box(478-d,d+2,2,266-2*d,red)
+
 func _draw():
 	if game==null:
 		return
 	if game.mode=="play":
 		hud()
+		vignette(game.player.pain)
 	else:
 		menus()
 	if game.settings.values[7]:

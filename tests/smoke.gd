@@ -9,6 +9,10 @@ func check(ok,label):
 
 func run(game):
 	await difficulty_modes(game)
+	await profiles(game)
+	await new_menus(game)
+	dragon_flight(game)
+	fire_slide(game)
 	music_transitions(game)
 	wave_music(game)
 	special_wave_music(game)
@@ -16,11 +20,14 @@ func run(game):
 	progression(game)
 	xbox_controls(game)
 	wave_scenarios(game)
+	large_wave(game)
 	encore(game)
+	await matrix_routes(game)
 	powerup_drops(game)
 	await perk_bar(game)
 	survival(game)
 	grenades(game)
+	await defenses(game)
 	blast_mod(game)
 	ammo_upgrades(game)
 	weapon_mod_feedback(game)
@@ -77,8 +84,9 @@ func run(game):
 		game.bench.phase = i
 		game.bench.begin_stage(game)
 		for j in 120:
-			pool.update(1.0/60,game,true)
-			game.effects.update(1.0/60,game,true)
+			game.bench.elapsed += 1.0/60
+			game.bench.simulate(1.0/60,game)
+		check(game.pool.dragons>0 and game.player.hp==100 and game.effects.patches.size()>0,"benchmark fire effects and dragons")
 		check(pool.live.size()==game.bench.LOADS[i],"crowd")
 		for e in pool.live:
 			check(game.grid.clear_at(e.pos,0.205),"collision")
@@ -93,6 +101,141 @@ func run(game):
 	game.menu("main")
 	print("NEON SMOKE  ",failures," failures")
 	await game.shutdown(1 if failures else 0)
+
+func new_menus(game):
+	var ui = game.ui
+	var music = ui.music
+	game.menu("main")
+	ui.index = 6
+	ui.keypress(KEY_ENTER)
+	ui.index = 7
+	ui.keypress(KEY_ENTER)
+	await game.get_tree().process_frame
+	check(game.mode=="enemies" and ui.gallery.opened==7,"dragon gallery description")
+	ui.index = ui.gallery.MARSHAL
+	ui.keypress(KEY_ENTER)
+	await game.get_tree().process_frame
+	check(ui.gallery.opened==ui.gallery.MARSHAL,"marshal gallery description")
+	game.back()
+	game.back()
+	ui.index = 7
+	ui.keypress(KEY_ENTER)
+	ui.index = 1
+	ui.keypress(KEY_ENTER)
+	await game.get_tree().process_frame
+	check(game.mode=="music" and game.audio.preview.playing,"music preview")
+	ui.index = music.TRACKS.find(game.matrix.CALM)
+	ui.keypress(KEY_RIGHT)
+	check(game.audio.run_bpm==80 and game.audio.run_music.stream==game.matrix.CALM,"select blue route music")
+	ui.index = music.IMPORT
+	ui.keypress(KEY_ENTER)
+	check(music.dialog.visible,"open audio browser")
+	music.dialog.hide()
+	ui.index = 1
+	ui.keypress(KEY_RIGHT)
+	check(game.audio.run_bpm==144 and music.selected==1,"select Static Riot")
+	music.import_track(ProjectSettings.globalize_path("res://sound/dragon.ogg"),game)
+	check(music.selected==music.CUSTOM and game.audio.run_music.stream==music.custom,"import Ogg")
+	ui.index = music.TEMPO
+	ui.keypress(KEY_LEFT)
+	var saved_tempo = music.bpm
+	game.save.load_profile(1)
+	music.load_profile(game)
+	check(music.selected==0 and music.custom==null,"profile music is independent")
+	game.save.load_profile(0)
+	music.load_profile(game)
+	check(music.selected==music.CUSTOM and game.audio.run_bpm==saved_tempo,"restore wave track and BPM")
+	music.select(0,game)
+	game.back()
+	check(not game.audio.preview.playing and game.audio.run_bpm==128,"restore stock wave audio")
+	game.start()
+	var player = game.player
+	game._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	await game.get_tree().process_frame
+	check(game.mode=="confirm" and game.confirmation=="quit","confirm window close")
+	game.back()
+	check(game.mode=="play" and game.player==player,"resume after cancel")
+	game.menu("pause")
+	ui.index = 4
+	ui.keypress(KEY_ENTER)
+	check(game.mode=="confirm","confirm exit to title")
+	ui.keypress(KEY_LEFT)
+	ui.keypress(KEY_ENTER)
+	check(game.mode=="main","confirmed exit to title")
+
+func dragon_flight(game):
+	game.start()
+	var dt = 1.0/60
+	var p = game.player
+	var pool = game.pool
+	var fx = game.effects
+	var textures = {}
+	for i in 5:
+		pool.spawn(p.pos+Vector2.UP*2,7,11)
+		textures[pool.live.back().sprite.texture] = true
+	pool.spawn(p.pos,0,11)
+	check(textures.size()==5 and pool.live[0].hp==pool.live.back().hp,"five dragon sheets and standard HP")
+	pool.reset()
+	pool.spawn(p.pos+Vector2.UP*2,7,11)
+	var e = pool.live[0]
+	for step in 82:
+		fx.update(dt,game)
+		pool.update(dt,game,false)
+	check(e.flight>0 and e.flight<1 and e.breath>0 and fx.embers>0 and p.hp<100,"indoor breath")
+	p.pos = Vector2(31.5,15.5)
+	e.pos = Vector2(37.5,15.5)
+	game.grid.rebuild(p.pos)
+	var launched = false
+	for step in 240:
+		fx.update(dt,game)
+		pool.update(dt,game,true)
+		for orb in fx.orbs:
+			if orb.life>0 and orb.dragon:
+				launched = true
+				break
+	check(e.flight>3 and launched and e.breath==0,"rise and throw plasma in courtyard")
+	game.bonuses.ally_pos = e.pos
+	game.bonuses.find_route(game)
+	check(game.bonuses.target==null,"runner cannot bite flying targets at altitude")
+	game.hit_enemy(e,e.hp)
+	check(game.money.kills==1,"dragon reward")
+
+func fire_slide(game):
+	game.start()
+	var p = game.player
+	var origin = Vector2(10.5,15.5)
+	var dt = 1.0/60
+	p.pos = origin
+	p.travel(dt,game.grid,Vector2.RIGHT,6,true,false)
+	check(p.sliding==0,"crouch without sprint")
+	p.cancel_slide()
+	p.pos = origin
+	for i in 32:
+		p.travel(dt,game.grid,Vector2.RIGHT,6,true,true)
+	var normal = p.pos.distance_to(origin)
+	check(p.sliding==0 and normal>3 and normal<5,"one regular slide per press")
+	p.cancel_slide()
+	p.pos = origin
+	game.money.points = 2000
+	game.perks.buy(game.perks.FIRE_SLIDE,game)
+	var fx = game.effects
+	game.pool.spawn(origin+Vector2.RIGHT,0,12)
+	var trail_target = game.pool.live[0]
+	for i in 60:
+		p.travel(dt,game.grid,Vector2.RIGHT,6,true,true)
+		if p.slide_end:
+			game.pool.spawn(p.pos+Vector2.UP*0.6,0,1)
+			game.pool.spawn(p.pos+Vector2.DOWN*1.4,0,1)
+		fx.update(dt,game)
+		if p.slide_end:
+			break
+	check(p.pos.distance_to(origin)>normal*1.8 and fx.slide_blast.ring.visible,"extended fire slide")
+	check(trail_target.hp<trail_target.max_hp and game.pool.live.size()==2 and game.pool.live.back().hp==66,"burn trail and point blank blast")
+	p.slide_end = false
+	for i in 170:
+		fx.update(dt,game)
+	check(fx.patches.is_empty() and not fx.slide_blast.ring.visible,"temporary fire")
+	game.menu("main")
 
 func expansion(game):
 	game.start()
@@ -340,7 +483,7 @@ func wave_music(game):
 	mixer.volume(game.settings.values[9],game.settings.values[10])
 	game.back_to = "main"
 
-func speaker_surfaces(root,material):
+func material_surfaces(root,material):
 	var count = 0
 	for child in root.get_children():
 		if child is MeshInstance3D:
@@ -356,8 +499,11 @@ func club_sound(game):
 	var w = game.waves
 	mixer.volume(5,8)
 	mixer._process(1)
-	check(speaker_surfaces(club,club.speaker_mat)==1,"club speakers share one animated surface")
-	check(speaker_surfaces(game.stage,club.speaker_mat)==1,"stage speakers animate too")
+	check(game.cam.environment==club.night and club.night.background_mode==Environment.BG_SKY,"outdoor sky active")
+	check(club.night.sky.sky_material.get_shader_parameter("wisps").seamless,"seamless cloud layers")
+	check(material_surfaces(club,club.city)==2,"courtyard and rooftop each have a city surface")
+	check(material_surfaces(club,club.speaker_mat)==1,"club speakers share one animated surface")
+	check(material_surfaces(game.stage,club.speaker_mat)==1,"stage speakers animate too")
 	club.pulse(4.0,false)
 	check(club.speaker_frame==7 and club.speaker_mat.uv1_offset==Vector3(0.75,0.5,0),"speaker kick")
 	club.pulse(4.9,false)
@@ -365,7 +511,7 @@ func club_sound(game):
 	club.pulse(6.0,true)
 	check(club.speaker_frame==3,"quieter break pulse")
 	var voices = {}
-	for i in 7:
+	for i in 8:
 		game.pool.reset()
 		game.runtime = 2.0*i
 		game.pool.spawn(game.player.pos+Vector2.UP*3,i,1)
@@ -374,7 +520,7 @@ func club_sound(game):
 		check(v.playing and v.stream.get_length()>0.4,"enemy call "+str(i))
 		voices[v.stream] = true
 		check(not mixer.enemy_call(i,3,game.runtime+0.4),"repeat delay")
-	check(voices.size()==7,"distinct enemy signatures")
+	check(voices.size()==8,"distinct enemy signatures")
 	mixer.volume(5,0)
 	check(not mixer.enemy_call(0,1,99) and not mixer.calls[6].playing,"sound fx mutes calls")
 	mixer.volume(5,8)
@@ -417,7 +563,7 @@ func club_sound(game):
 func special_wave_music(game):
 	var mixer = game.audio
 	mixer.volume(5,8)
-	for upcoming in [5,8,10,80]:
+	for upcoming in [5,8,10,11,15,80]:
 		game.start()
 		var waves = game.waves
 		waves.wave = upcoming-1
@@ -444,6 +590,84 @@ func station_key(game,key):
 	event.pressed = true
 	event.physical_keycode = key
 	game._input(event)
+
+func defenses(game):
+	game.start()
+	var d = game.defense
+	var p = game.player
+	var bank = game.money
+	bank.points = 30000
+	bank.purchase("V",game)
+	bank.purchase("L",game)
+	p.pos = Vector2(20.5,69.5)
+	p.ground = 8
+	p.yaw = PI
+	game.interaction.scan(game)
+	check(game.grid.costs.has(Vector2i(p.pos)) and game.interaction.code=="defense","reachable rooftop shop")
+	var balance = bank.points
+	station_key(game,KEY_E)
+	check(game.mode=="defense" and game.ui.count()==3,"DEFENSE shop opens")
+	await game.get_tree().process_frame
+	station_key(game,KEY_ENTER)
+	station_key(game,KEY_DOWN)
+	station_key(game,KEY_ENTER)
+	station_key(game,KEY_ESCAPE)
+	check(d.stock==[1,1] and bank.points==balance-1300,"buy defense kits")
+	station_key(game,KEY_T)
+	check(d.stock==[1,1] and d.club_units.is_empty(),"wall blocks placement without losing kit")
+	p.pos = Vector2(10.95,14.5)
+	p.ground = 0
+	p.yaw = -PI/2
+	station_key(game,KEY_T)
+	station_key(game,KEY_B)
+	check(d.stock==[0,1] and d.club_units.size()==1,"turret placement and overlap rejection")
+	p.pitch = -0.4
+	station_key(game,KEY_E)
+	station_key(game,KEY_E)
+	var turret = d.club_units[0]
+	check(turret.tier==2,"upgrade deployed turret twice")
+	game.pool.spawn(Vector2(7.5,14.5),0,1)
+	var protected_enemy = game.pool.live[0]
+	game.pool.spawn(Vector2(13.5,14.5),2,1)
+	var exposed = game.pool.live[1]
+	d.update(0.1,game)
+	check(protected_enemy.hp==protected_enemy.max_hp and exposed.hp==exposed.max_hp-70,"turret respects closed gates")
+	game.pool.reset()
+	p.pos = Vector2(15.5,17.5)
+	p.yaw = 0
+	station_key(game,KEY_B)
+	var wire = d.club_units[1]
+	station_key(game,KEY_E)
+	check(wire.tier==1 and wire.charges==35,"upgrade wire durability")
+	wire.charges = 1
+	game.pool.spawn(wire.pos,2,10)
+	var enemy = game.pool.live[0]
+	d.update(0.1,game)
+	check(enemy.wire_time>0 and enemy.hp<enemy.max_hp and wire.charges==0 and not wire.head.visible,"wire snares and breaks")
+	bank.points = 174
+	station_key(game,KEY_F)
+	check(wire.charges==0 and bank.points==174,"repair requires funds")
+	bank.points = 500
+	station_key(game,KEY_F)
+	station_key(game,KEY_F)
+	check(wire.charges==35 and wire.head.visible and bank.points==325,"repair broken wire only once")
+	bank.points = 3000
+	station_key(game,KEY_E)
+	check(wire.tier==2 and wire.charges==55,"final wire upgrade")
+	p.pos = Vector2(20.5,69.5)
+	p.ground = 8
+	p.yaw = PI
+	game.pad_button(JOY_BUTTON_RIGHT_STICK)
+	game.pad_button(JOY_BUTTON_A)
+	game.pad_button(JOY_BUTTON_DPAD_DOWN)
+	game.pad_button(JOY_BUTTON_DPAD_DOWN)
+	game.pad_button(JOY_BUTTON_A)
+	check(game.mode=="play" and d.stock==[1,0],"controller buys turret and exits DEFENSE")
+	game.stage.enter(game)
+	game.pad_button(JOY_BUTTON_DPAD_LEFT)
+	check(d.arena_units.size()==1 and d.club_units.size()==2 and not turret.is_visible_in_tree(),"arena and club defenses stay separate")
+	game.start()
+	check(d.stock==[0,0] and d.club_units.is_empty() and d.arena_units.is_empty(),"new run clears defenses")
 
 func ammo_upgrades(game):
 	game.start()
@@ -613,18 +837,18 @@ func grenades(game):
 	game.player.yaw = PI/2
 	w.select(4)
 	game.interaction.scan(game)
-	check(game.interaction.code=="Q" and "[F] GRENADE" in game.interaction.prompt,"AMMO shows grenade purchase with blade equipped")
-	game.money.points = 89
+	check(game.interaction.code=="Q" and "[F] GRENADE  $500" in game.interaction.prompt,"AMMO shows grenade price with blade equipped")
+	game.money.points = 499
 	station_key(game,KEY_F)
-	check(game.money.points==89 and w.grenades==1,"unaffordable grenade leaves inventory intact")
-	game.money.points = 500
+	check(game.money.points==499 and w.grenades==1,"unaffordable grenade leaves inventory intact")
+	game.money.points = 2000
 	for i in 4:
 		station_key(game,KEY_F)
-	check(w.grenades==4 and game.money.points==230 and game.money.spent==270,"buy three grenades in the same wave, capped by capacity")
+	check(w.grenades==4 and game.money.points==500 and game.money.spent==1500,"buy three grenades in the same wave, capped by capacity")
 	w.select(0)
 	w.reserve[0] = 1
 	station_key(game,KEY_E)
-	check(w.reserve[0]==w.reserve_limit(0) and game.money.points==50,"E still buys firearm ammo")
+	check(w.reserve[0]==w.reserve_limit(0) and game.money.points==320,"E still buys firearm ammo")
 
 	game.start()
 	game.weapon.grenades = 0
@@ -763,29 +987,34 @@ func perk_bar(game):
 	var w = game.weapon
 	var perks = game.perks
 	var bank = game.money
-	p.pos = Vector2(18,8.5)
-	p.yaw = PI
-	station_key(game,KEY_E)
-	check(game.mode=="play","no buying through back of booth")
-	game.audio.wave_cue(true)
 	p.pos = Vector2(18,11)
 	p.yaw = 0
 	station_key(game,KEY_E)
-	check(game.mode=="perks" and game.club.bartender.hframes==8,"bartender menu")
+	check(game.mode=="play","old perk counter is closed")
+	bank.points = bank.PRICES["V"]
+	game.money.purchase("V",game)
+	check(game.grid.costs.has(Vector2i(42,36)),"VIP purchase opens the route to the perk bar")
+	bank.points = 250
+	bank.spent = 0
+	game.audio.wave_cue(true)
+	p.pos = Vector2(43,37)
+	p.ground = 4
+	station_key(game,KEY_E)
+	check(game.mode=="perks" and game.club.bartender.hframes==8 and game.club.bartender.position.y>4,"upstairs bartender menu")
 	await game.get_tree().process_frame
 	game._physics_process(1.0)
 	check(game.waves.rest==4.0 and game.audio.cue.stream_paused,"perk bar pauses combat")
 	station_key(game,KEY_ENTER)
 	check(not perks.owned[0] and bank.points==250,"insufficient funds")
-	bank.points = 8000
+	bank.points = 10000
 	p.hp = 68
 	w.mags[0] -= 1
 	w.refill(game.audio)
-	for i in 5:
+	for i in 6:
 		station_key(game,KEY_ENTER)
 		station_key(game,KEY_ENTER)
 		station_key(game,KEY_DOWN)
-	check(perks.owned.count(true)==5 and bank.points==0 and bank.spent==8000 and bank.score==0,"one purchase per perk")
+	check(perks.owned.count(true)==6 and p.fire_slide and bank.points==0 and bank.spent==10000 and bank.score==0,"one purchase per perk")
 	check(p.hp==168 and p.max_hp==200 and p.speed_factor==1.25,"jagger and agility")
 	p.recover(2.0)
 	check(p.hp==200 and not p.regenerating(),"regen to increased cap")
@@ -794,6 +1023,7 @@ func perk_bar(game):
 	check(game.mode=="play","leave perk bar")
 	w.tick(0.6,game.audio)
 	p.pos = game.grid.start
+	p.ground = 0
 	p.camera(game.cam)
 	pool.spawn(p.pos+Vector2.UP*4,2,1)
 	w.fire(game)
@@ -852,7 +1082,7 @@ func progression(game):
 		check(pool.live[0].hp=={1:66,5:97,10:137,11:147,20:236}[wave],"health curve wave "+str(wave))
 		pool.reset()
 	# Even the highest paying eligible kill on every roll cannot fund
-	# a maxed SMG and all five perks before the portal.
+	# a maxed SMG and all six perks before the portal.
 	var richest = game.Economy.new()
 	for n in range(1,10):
 		for i in 5+n*3:
@@ -865,18 +1095,18 @@ func progression(game):
 	var gear = bank.spent
 	for i in game.perks.PRICE.size():
 		game.perks.buy(i,game)
-	check(gear==18490 and bank.spent==26490 and wallet<bank.spent,"full setup exceeds pre-boss budget")
+	check(gear==18490 and bank.spent==28490 and wallet<bank.spent,"full setup exceeds pre-boss budget")
 
 func encore(game):
 	game.start()
 	var w = game.waves
 	var pool = game.pool
-	for n in [1,2,3,4,5,6,7,8,9,11,80]:
+	for n in [1,2,3,4,5,6,7,8,9,11,12,80]:
 		w.wave = n-1
 		w.rest = 0.01
 		w.pending = 0
 		var seen = {}
-		for i in 5+3*n:
+		for i in w.count_for(n):
 			w.update(1.1,game,1)
 			if pool.live.size()!=1:
 				check(false,"wave queue stalled on "+str(n))
@@ -889,9 +1119,10 @@ func encore(game):
 			check(w.species(0.2)==4,"spiders eligible after wave 6 opening")
 			w.pending = 0
 		else:
-			check(seen.has(4)==(n>=5 and n not in [8,80]),"spider unlock wave "+str(n))
-		check(seen.has(3)==(n>=8),"mage unlock wave "+str(n))
-		if n in [5,8,80]:
+			check(seen.has(4)==(n>=5 and n not in [8,11,80]),"spider unlock wave "+str(n))
+		check(seen.has(3)==(n>=8 and n!=11),"mage unlock wave "+str(n))
+		check(seen.has(7)==(n in [11,12]),"dragon unlock wave "+str(n))
+		if n in [5,8,11,80]:
 			check(seen.size()==1 and w.ANNOUNCEMENTS.has(n),"exclusive wave "+str(n))
 		w.update(0.01,game,1)
 		check(w.rest==9,"special wave break")
@@ -908,6 +1139,7 @@ func encore(game):
 	w.wave = 9
 	w.rest = 0.01
 	w.update(0.02,game,10)
+	check(game.cam.environment==null,"boss arena keeps its own backdrop")
 	check(game.grid.arena and not game.club.visible and stage.visible and pool.live.size()==1,"boss portal")
 	check(game.grid.costs.size()==game.grid.cells.size() and game.grid.clear_at(p.pos,0.23),"stage navigation")
 	var boss = stage.boss
@@ -1005,8 +1237,68 @@ func encore(game):
 	check(pool.live.size()==9,"up to eight final phase fans and the DJ")
 	game.hit_enemy(boss,4500)
 	w.update(0.01,game,10)
-	check(stage.victory>0 and pool.live.is_empty(),"boss defeat clears fans")
+	var ride = stage.ride
+	check(ride.state==ride.PARKED and pool.live.is_empty(),"boss defeat clears fans and spawns cruiser")
+	p.pos = Vector2(11,15)
+	station_key(game,KEY_E)
+	check(ride.state==ride.PARKED,"must walk up to cruiser")
+	p.pos = ride.parking_spot+Vector2.DOWN
+	station_key(game,KEY_E)
+	check(ride.state==ride.LAUNCH,"mount cruiser")
+	w.update(0.81,game,10)
+	check(ride.state==ride.CHASE and not stage.visible and ride.hall.visible,"corridor replaces arena")
+	game.menu("pause")
+	game._physics_process(2)
+	check(ride.time==0 and ride.engine.stream_paused,"pause freezes chase")
+	game.menu("play")
+	ride.throw_gear(game)
+	ride.drive(0.01,game,1.0,0,true)
+	check(not ride.props[0].model.visible and ride.reload>0,"bike cannon destroys microphone")
+	ride.throw_gear(game)
+	ride.advance_gear(2,game)
+	check(ride.slowdown>0 and ride.speed<10,"deck impact slows cruiser")
+	ride.throw_gear(game)
+	ride.bike.position.x = 3.0
+	ride.slowdown = 0
+	ride.advance_gear(2,game)
+	check(ride.slowdown==0,"swerve avoids cable")
+	for i in 240:
+		if ride.state!=ride.CHASE:
+			break
+		w.update(1.0/60,game,10)
+	check(ride.state==ride.LOST and w.rest==0,"coasting loses the chase without completing wave")
+	station_key(game,KEY_E)
+	check(ride.state==ride.CHASE and ride.time==0 and ride.thrown==0,"retry starts at cruiser checkpoint")
+	game.pad.armed[0] = true
+	var min_gap = INF
+	var frames = 0
+	for i in 2400:
+		# Alternate direction whenever a new throw locks onto the bike.
+		game.pad.move.x = 1.0 if ride.thrown%2==0 else -1.0
+		w.update(1.0/60,game,10)
+		frames += 1
+		min_gap = minf(min_gap,ride.gap)
+		if ride.state!=ride.CHASE:
+			break
+	game.pad.move = Vector2.ZERO
+	check(frames==2400 and ride.state==ride.HAMMER,"full 40-second chase")
+	check(min_gap>=ride.MIN_GAP and ride.thrown>20 and ride.speed>28,"gap and escalating pace")
+	check(ride.state==ride.HAMMER and ride.hammer.visible and not ride.engine.playing,"hammer finale")
+	ride.reach = 4
+	game.trigger = true
+	game._physics_process(0.01)
+	check(ride.hits==0,"missed swing does not count")
+	for i in 15:
+		w.update(0.5,game,10)
+		ride.reach = ride.dj.position.x
+		game.trigger = true
+		game._physics_process(0.01)
+		check(ride.hits==i+1 and game.mode=="play","hammer connects once per swing")
+	check(ride.state==ride.FINISH,"fifteen hits finish the DJ")
+	var before_bonus = game.money.points
 	w.update(1.8,game,10)
+	check(game.money.points==before_bonus+2080,"first boss bonus and wave reward")
+	check(game.cam.environment==game.club.night,"restore club sky after chase")
 	check(game.grid==home and game.club.visible and not stage.visible and w.rest==9,"return to club")
 	check(p.pos==Vector2(12.5,38.5) and p.ground==4 and p.yaw==1.2,"return to same floor and direction")
 	check(game.perks.owned[4] and not game.club.gates.E.visible and p.hp==65,"return retains perks, gates and damage")
@@ -1027,6 +1319,7 @@ func encore(game):
 	game.waves.wave = 9
 	game.waves.update(4.1,game,10)
 	game.start()
+	check(game.cam.environment==game.club.night,"restore club sky on restart")
 	check(not stage.visible and not game.grid.arena and stage.boss==null and game.club.visible,"restart in arena")
 
 func powerup_drops(game):
@@ -1089,6 +1382,198 @@ func powerup_drops(game):
 	check(not bonus.drops[0].sprite.visible,"boss arena forbids drops")
 	game.start()
 
+func aim_at(game,point):
+	var p = game.player
+	p.kick = 0
+	p.bob = 0
+	p.camera(game.cam)
+	var dir = point-game.cam.position
+	p.yaw = atan2(dir.x,-dir.z)
+	p.pitch = atan2(dir.y,Vector2(dir.x,dir.z).length())
+	p.camera(game.cam)
+
+func enter_matrix(game):
+	game.start()
+	game.grid.unlock("F")
+	game.club.open("F")
+	game.waves.wave = 14
+	game.waves.rest = 0.01
+	game.waves.update(0.02,game,90)
+	check(game.matrix.state==game.matrix.CHOICE and game.waves.pending==0 and not game.club.visible,"wave 15 replaces normal wave")
+	check(game.matrix.voice.playing and game.audio.run_music.stream_paused,"choice speech and music handoff")
+
+func matrix_routes(game):
+	var m = game.matrix
+	var dt = 1.0/60
+	enter_matrix(game)
+	var p = game.player
+	var start = game.money.points
+	var home = m.home
+	for i in [1,0]:
+		aim_at(game,m.pills[i].position)
+		game._physics_process(dt)
+		check(m.focus==i and m.projection.visible and m.music.playing,"aim at pill to preview")
+		check(m.music.stream==(m.CALM if i==0 else m.ALARM),"distinct preview songs")
+		await game.get_tree().process_frame
+	game.trigger = true
+	game._physics_process(dt)
+	check(m.state==m.OFFICE and m.office.visible,"blue office")
+	game.menu("pause")
+	var clock = m.time
+	game._physics_process(1.0)
+	check(m.time==clock and m.music.stream_paused,"pause office")
+	game.menu("play")
+	p.hp = 60
+	aim_at(game,m.MUG)
+	station_key(game,KEY_E)
+	game._physics_process(dt)
+	check(m.coffee>0 and p.hp==85,"coffee break")
+	await game.get_tree().process_frame
+	game._physics_process(3.0)
+	for i in 20:
+		game._physics_process(1.3)
+		for bug in m.bugs:
+			if bug.visible:
+				aim_at(game,bug.position)
+				game.trigger = true
+				game._physics_process(dt)
+				break
+		check(m.fixed==i+1,"fix bug "+str(i+1))
+	check(not m.active() and game.grid==home and game.waves.rest==9 and game.club.visible,"blue returns to club")
+	check(game.money.points==start+5105 and not game.club.gates.F.visible,"wave 15 cash and retained gate")
+	game.waves.update(9.1,game,90)
+	check(game.waves.wave==16 and game.pool.live.size()==1,"waves resume after office")
+	enter_matrix(game)
+	p = game.player
+	aim_at(game,m.pills[1].position)
+	game.trigger = true
+	game._physics_process(dt)
+	check(m.state==m.AGENT and game.pool.live.size()==1,"red avenue")
+	var hp = game.pool.live[0].hp
+	for phase in [m.AGENT,m.COPIES]:
+		game._physics_process(dt)
+		check(game.pickups.cases.any(func(item): return item.sprite.visible),"street ammo")
+		await game.get_tree().process_frame
+		var targets = game.pool.live.duplicate()
+		for enemy in targets:
+			if phase==m.COPIES:
+				check(enemy.hp<hp,"weaker copies")
+			p.pos = enemy.pos+Vector2.DOWN*1.1
+			p.camera(game.cam)
+			for shot in 100:
+				if enemy.hp<=0:
+					break
+				game.weapon.trace(game,Vector2.UP,0)
+			check(enemy.hp<=0,"hitscan defeats agent")
+		game._physics_process(dt)
+		if phase==m.AGENT:
+			check(m.state==m.COPIES and game.pool.live.size()==10,"ten copies")
+	check(m.state==m.GIANT and game.pool.live.size()==1,"giant phase")
+	var giant = game.pool.live[0]
+	for frame in 75:
+		game._physics_process(dt)
+	check(giant.height>7.7,"giant grows from the last copy")
+	game.hit_enemy(giant,999999)
+	check(giant.hp==m.ROCKETS,"giant resists conventional weapons")
+	p.pos = giant.pos+Vector2(0,3 if giant.pos.y<13 else -3)
+	game.grid.rebuild(p.pos)
+	var before = p.hp
+	m.next_stomp = 0
+	m.stomp(0.4,game,giant)
+	check(p.hp<before,"stomp hits grounded player")
+	p.pain = 0
+	p.lift = 0.62
+	m.next_stomp = 0
+	before = p.hp
+	m.stomp(0.4,game,giant)
+	check(p.hp==before,"jump clears shockwave")
+	p.lift = 0
+	p.hp = 100
+	for i in m.ROCKETS:
+		if i>0:
+			m.next_drop = 0
+			m.air_drop(dt,game)
+		check(m.drop.visible and m.drop.position.y>4.0,"RPG falls from above")
+		p.pos = Vector2(m.drop.position.x,m.drop.position.z)
+		m.air_drop(2,game)
+		check(m.has_launcher(),"RPG pickup")
+		p.pos = Vector2(11.5,13)
+		aim_at(game,game.grid.at(giant.pos,3.2))
+		game.trigger = true
+		game.held = true
+		game._physics_process(dt)
+		check(not game.held,"release trigger after RPG launch")
+		for step in 50:
+			if not m.rocket.visible:
+				break
+			game._physics_process(dt)
+		check(giant.hp==m.ROCKETS-i-1,"rocket impact "+str(i+1))
+	game._physics_process(dt)
+	check(m.state==m.PHONE_CALL and m.bell.playing,"booth rings after giant")
+	station_key(game,KEY_E)
+	check(m.state==m.PHONE_CALL,"answer requires proximity")
+	p.pos = m.PHONE+Vector2.DOWN*0.8
+	station_key(game,KEY_E)
+	check(m.state==m.ESCAPE and m.voice.playing and not m.bell.playing,"answer booth")
+	await game.get_tree().process_frame
+	before = game.money.points
+	game._physics_process(m.FAREWELL.get_length()+1)
+	check(game.money.points==before+5105 and game.waves.rest==9 and not m.active(),"street bonus and return")
+	game._physics_process(dt)
+	check(game.money.points==before+5105,"no duplicate reward")
+	enter_matrix(game)
+	game.start()
+	check(game.club.visible and not m.visible and not m.voice.playing and not game.grid.arena,"restart clears matrix")
+
+func large_wave(game):
+	game.start()
+	var pool = game.pool
+	var w = game.waves
+	var settings = game.Settings.new()
+	var cap = settings.CAPS[settings.values[2]]
+	check(cap==90 and pool.shadows.instance_count==90,"default crowd and shadow limit")
+	var old = {"cfg":ConfigFile.new()}
+	old.cfg.set_value("settings","ACTIVE LIMIT",3)
+	settings.read(old)
+	check(settings.label(2)=="90","upgrade former preset limit")
+	old.cfg.set_value("settings","ACTIVE LIMIT",4)
+	settings.read(old)
+	check(settings.label(2)=="40","keep custom lower limit")
+	old.cfg.set_value("settings","ENEMY LIMIT",settings.CAPS.size()-1)
+	settings.read(old)
+	check(settings.label(2)=="90","reload selected maximum")
+	var dt = 1.0/60
+	w.wave = 39
+	w.rest = dt
+	for i in 90:
+		w.update(0.25,game,cap)
+	check(w.wave==40 and pool.live.size()==90 and w.pending==92,"182 enemies split into crowd and reserve")
+	if pool.live.size()!=90:
+		return
+	check(not pool.spawn(game.grid.start,0,w.wave),"hard limit also applies to direct spawns")
+	pool.update(dt,game,true)
+	check(pool.shadows.visible_instance_count==90,"full crowd can move and render shadows")
+	for e in pool.live:
+		check(game.grid.clear_at(e.pos,0.205),"crowded spawn stays inside navigation")
+	for i in 2:
+		game.eliminate(pool.live[0],false)
+	w.update(dt,game,cap)
+	check(pool.live.size()==90 and w.pending==90 and w.delay>0,"180 left after immediate double replacement")
+	w.update(1.0,game,999)
+	check(pool.live.size()==90 and w.pending==90,"full map holds reserve even with excessive cap")
+	for n in [1,12,77]:
+		for i in n:
+			game.eliminate(pool.live[0],false)
+		w.update(dt,game,cap)
+		check(pool.live.size()==90 and game.money.kills+90+w.pending==182,"refill after multi-kills")
+	check(w.pending==0 and w.rest==0,"no early clear when reserve runs out")
+	for e in pool.live.duplicate():
+		game.eliminate(e,false)
+	w.update(dt,game,cap)
+	check(game.money.kills==182 and w.rest==w.BREAK,"wave ends after all scheduled kills")
+	game.start()
+	check(game.pool.free_list.size()==90 and game.waves.pending==0,"full pool recovered on restart")
+
 func wave_scenarios(game):
 	game.start()
 	var w = game.waves
@@ -1104,7 +1589,8 @@ func wave_scenarios(game):
 			pool.reset()
 		var expected = {3:[2,1,1],6:[0,1,0],13:[0,1,1],16:[2,3,2],19:[4,1,4]}
 		check(roster==expected[wave],"scripted opening roster "+str(wave))
-	check(w.count_for(20)==65 and w.count_for(70)==90 and w.count_for(80)==245,"late wave pacing with wave 80 exception")
+	check(w.count_for(30)==95 and w.count_for(31)==155 and w.count_for(32)==158,"increase after wave 30")
+	check(w.count_for(80)==302 and w.count_for(81)==305 and w.count_for(100)==362,"late waves keep growing")
 	w.wave = 6
 	w.rest = 0.01
 	w.update(0.02,game,10)
@@ -1141,9 +1627,14 @@ func xbox_controls(game):
 	check(game.ui.index==0,"left stick navigates menus")
 	pad_axis(game,JOY_AXIS_LEFT_Y,0)
 	pad_press(game,JOY_BUTTON_A)
+	check(game.mode=="maps","A opens map selection")
+	pad_press(game,JOY_BUTTON_A)
 	check(game.mode=="difficulty","A opens difficulty")
 	pad_press(game,JOY_BUTTON_B)
-	check(game.mode=="main","B cancels difficulty")
+	check(game.mode=="maps","B returns to map selection")
+	pad_press(game,JOY_BUTTON_B)
+	check(game.mode=="main","B cancels map selection")
+	pad_press(game,JOY_BUTTON_A)
 	pad_press(game,JOY_BUTTON_A)
 	pad_press(game,JOY_BUTTON_A)
 	check(game.mode=="play","A confirms difficulty")
@@ -1189,12 +1680,58 @@ func xbox_controls(game):
 	check(game.pad.assist_delta(game,turn,2)==turn,"wall blocks aim assist")
 	game.start()
 
+func profiles(game):
+	var original = game.save
+	game.save = game.Save.new()
+	var save = game.save
+	save.path = "user://profiles_smoke.cfg"
+	var ui = game.ui
+	var profile = ui.profile
+	ui.keypress(KEY_DOWN)
+	ui.keypress(KEY_ENTER)
+	check(game.mode=="profile" and save.stat(1,"score")==1000,"profile opens with legacy records")
+	ui.keypress(KEY_DOWN)
+	ui.keypress(KEY_ENTER)
+	await game.get_tree().process_frame
+	check(profile.name_field.visible,"new profile accepts a name")
+	profile.name_field.text = "Неон"
+	profile.finish_edit(true)
+	ui.keypress(KEY_DOWN)
+	ui.keypress(KEY_RIGHT)
+	ui.keypress(KEY_DOWN)
+	ui.keypress(KEY_LEFT)
+	ui.keypress(KEY_DOWN)
+	ui.keypress(KEY_ENTER)
+	check(game.mode=="main" and save.active==1 and save.profile_name(1)=="Неон","create and activate named profile")
+	check(save.stat(1,"score")==0 and save.jacket==1 and save.light==5,"new profile has independent records and skin")
+	save.choose(1)
+	var bank = game.Economy.new()
+	bank.score = 777
+	bank.kills = 18
+	save.record(bank,4)
+	var loaded = game.Save.new()
+	loaded.cfg.load(save.path)
+	loaded.load_profile(loaded.cfg.get_value("profiles","active"))
+	check(loaded.active==1 and loaded.difficulty==1 and loaded.light==5 and loaded.jacket==1,"profile persists")
+	check(loaded.stat(1,"score")==777 and loaded.stat(1,"wave")==4 and loaded.stat(1,"kills")==18 and loaded.stat(1,"runs")==1,"personal progress persists")
+	check(save.save_profile(2," неон ",Vector2i.ZERO)!="" and save.profile_count()==2,"duplicate name rejected")
+	game.menu("profile")
+	ui.keypress(KEY_LEFT)
+	ui.index = profile.APPLY
+	ui.keypress(KEY_ENTER)
+	check(save.active==0 and save.difficulty==0 and save.stat(1,"score")==1000 and save.jacket==0,"switch restores previous progress")
+	game.save = original
+	game.menu("main")
+
 func difficulty_modes(game):
 	game.save.cfg.clear()
 	game.save.cfg.set_value("record","score",123)
 	game.save.difficulty = 0
 	for i in 3:
 		game.menu("main")
+		game.ui.keypress(KEY_ENTER)
+		check(game.mode=="maps" and game.ui.index==0,"Club Nova selected by default")
+		await game.get_tree().process_frame
 		game.ui.keypress(KEY_ENTER)
 		check(game.mode=="difficulty" and game.ui.index==maxi(0,i-1),"last difficulty selected")
 		await game.get_tree().process_frame
@@ -1213,6 +1750,12 @@ func difficulty_modes(game):
 		game.menu("pause")
 		game.ui.index = 3
 		game.ui.activate(1)
+		check(game.mode=="confirm" and game.ui.index==1,"restart defaults to no")
+		game.ui.keypress(KEY_ENTER)
+		check(game.mode=="pause" and game.ui.index==3,"cancel restart")
+		game.ui.activate(1)
+		game.ui.keypress(KEY_LEFT)
+		game.ui.keypress(KEY_ENTER)
 		game.damage(23,game.player.pos,6)
 		check(game.player.hp==100-[23,28,32][i],"scaled vinyl after restart")
 		game.money.score = i*1000

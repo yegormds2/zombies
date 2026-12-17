@@ -35,18 +35,24 @@ for state in product([False,True],repeat=len(gates)):
     if opened==gates:
         assert set(shops)<=reachable
         assert all(p in seen for p,c in tiles.items() if c in '.@s'+opened)
-for cap in (10,16,25,30,40,50):
+caps = (10,16,25,30,40,50,60,75,90)
+for cap in caps:
     for wave in range(1,101):
-        pending=total=5+3*wave
+        if wave in (10,15):
+            continue  # Boss encounters have their own queues.
+        pending=total=5+3*wave if wave<=30 else 155+3*(wave-31)
+        limit=min(cap,{8:6,11:9}.get(wave,90))
         active=killed=0
         while killed<total:
-            n=min(cap-active,pending)
+            n=min(limit-active,pending)
             pending-=n
             active+=n
-            assert active<=cap and active+pending+killed==total
-            active-=1
-            killed+=1
-print(f'{2**len(gates)} gate combinations and 600 wave queue simulations passed')
+            assert active==min(limit,total-killed) and active+pending+killed==total
+            deaths=min(active,1+(killed%13))
+            active-=deaths
+            killed+=deaths
+        assert active==pending==0
+print(f'{2**len(gates)} gate combinations and {98*len(caps)} wave queue simulations passed')
 
 # Check packaged resources and image cell boundaries without Pillow or imports.
 import struct
@@ -58,8 +64,12 @@ image_sizes = [
     ('club',256,160), ('dj',768,240), ('dj_meter',864,42), ('supply',32,32), ('type',96,48), ('logo',208,76), ('dusk',480,270),
     ('weapons/blade',128,120), ('enemies/dead_air',384,96),
     ('encore',128,96), ('dance',192,64), ('crowd',96,40), ('speakers',128,64),
+    ('enemies/marshal',256,96), ('switchman',384,96), ('terminal',240,132),
+    ('bug',40,20), ('weapons/launcher',128,96), ('park',960,80), ('siege',960,80), ('winter',960,80),
     ('bartender',768,144), ('perk_icons',80,16), ('web',64,64),
 ]
+image_sizes.extend((f'enemies/dragon{i}',384,64) for i in range(5))
+image_sizes.extend([('palms',480,270),('skyline',480,270)])
 image_sizes.extend((f'enemies/{name}',192,64) for name in ('clubgoer','runner','bouncer','mage','spider','fan'))
 image_sizes.extend((f'weapons/{name}',1024,120) for name in ('pistol','shotgun','smg','rifle'))
 image_sizes.extend((f'weapons/{name}_mod',1024 if name!='blade' else 128,360)
@@ -67,7 +77,7 @@ image_sizes.extend((f'weapons/{name}_mod',1024 if name!='blade' else 128,360)
 for name,w,h in image_sizes:
     data=Path('art',name+'.png').read_bytes()
     assert struct.unpack('>II',data[16:24])==(w,h)
-for name in [f"mod_{slot}_{tier}" for slot in range(5) for tier in range(1,4)] + '0 1 2 3 4 click load step pain buy kill hex flare bite wave wave_clear note vinyl pop warp supply afterglow midnight_run wave_break intro_spiders intro_mages intro_boss overdrive clubgoer runner bouncer mage spider fan dead_air hum'.split():
+for name in [f"mod_{slot}_{tier}" for slot in range(5) for tier in range(1,4)] + '0 1 2 3 4 click load step pain buy kill hex flare bite wave wave_clear note vinyl pop warp supply afterglow midnight_run wave_break intro_spiders intro_mages intro_boss overdrive clubgoer runner bouncer mage spider fan dead_air hum dragon static_riot intro_dragons intro_matrix day_off red_alert phone_ring offer escape'.split():
     data=Path('sound',name+'.ogg').read_bytes()
     assert data[:4]==b'OggS' and b'vorbis' in data[:100]
 for filename,table in [('club','SIGNS'),('economy','PRICES'),('economy','ITEMS')]:

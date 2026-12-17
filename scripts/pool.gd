@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Enemy = preload("res://scripts/enemy.gd")
+const MAX_ACTIVE = 90
 const Infected = preload("res://infected.tscn")
 const ENEMY_TEXTURES = [
 	preload("res://art/enemies/clubgoer.png"),
@@ -10,6 +11,11 @@ const ENEMY_TEXTURES = [
 	preload("res://art/enemies/spider.png"),
 	preload("res://art/enemies/fan.png"),
 	preload("res://art/enemies/dead_air.png"),
+	preload("res://art/enemies/dragon0.png"),
+	preload("res://art/enemies/dragon1.png"),
+	preload("res://art/enemies/dragon2.png"),
+	preload("res://art/enemies/dragon3.png"),
+	preload("res://art/enemies/dragon4.png"),
 ]
 const HEALTH_BAR_STEPS = 32
 const HEALTH_BAR_FRAME_HEIGHT = 5
@@ -17,6 +23,7 @@ var free_list = []
 var live = []
 var fading = []
 var health_percent = 100
+var dragons = 0
 var serial = 0
 var group = 0
 var shadows = MultiMesh.new()
@@ -36,13 +43,13 @@ func _init(world):
 	disk.material = material
 	shadows.transform_format = MultiMesh.TRANSFORM_3D
 	shadows.mesh = disk
-	shadows.instance_count = 64
+	shadows.instance_count = MAX_ACTIVE
 	shadows.visible_instance_count = 0
 	var batch = MultiMeshInstance3D.new()
 	batch.multimesh = shadows
 	world.add_child(batch)
 	var bar_texture = make_health_bar_texture()
-	for i in 64:
+	for i in MAX_ACTIVE:
 		var e = Enemy.new()
 		var s = Infected.instantiate()
 		s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -73,18 +80,24 @@ func make_health_bar_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(image)
 
 func spawn(at,kind,wave,ground=0.0):
+	if live.size()>=MAX_ACTIVE:
+		return false
 	if free_list.is_empty():
-		recycle(fading.pop_back())
+		recycle(fading.pop_front())
 	var e = free_list.pop_back()
 	serial += 1
 	e.wake(at,kind,wave,serial,health_percent)
-	e.ground = ground
+	e.ground = ground+e.flight
+	if kind==Enemy.DRAGON:
+		e.variant = dragons%5
+		dragons += 1
 	live.append(e)
-	e.sprite.texture = ENEMY_TEXTURES[kind]
+	e.sprite.texture = ENEMY_TEXTURES[kind+e.variant]
 	e.sprite.pixel_size = e.height/(94.0 if kind==Enemy.BOSS else 62.0)
 	e.sprite.modulate = Color.WHITE
 	e.sprite.visible = true
 	draw_enemy(e)
+	return true
 
 func retire(e):
 	live.erase(e)
@@ -110,6 +123,7 @@ func reset():
 	shadows.visible_instance_count = 0
 	fading.clear()
 	serial = 0
+	dragons = 0
 	group = 0
 
 func draw_enemy(e):
@@ -120,7 +134,7 @@ func draw_enemy(e):
 	s.scale = Vector3(2.55 if e.kind==Enemy.SPIDER else 1.0,maxf(0.01,scale_y),1)
 	s.position = Vector3(e.pos.x,e.ground+e.height*scale_y*0.5,e.pos.y)
 	var frame = int(e.phase)%2
-	if e.windup>0 or (e.kind<Enemy.FAN and e.kind!=Enemy.MAGE and e.attack > STRIKE[e.kind]):
+	if e.windup>0 or e.breath>0 or (e.kind<Enemy.FAN and e.kind!=Enemy.MAGE and e.attack > STRIKE[e.kind]):
 		frame = 2
 	if e.flash > 0 or e.dead > 0:
 		frame = 3
@@ -177,12 +191,13 @@ func update(dt,game,immortal):
 						e.call_delay = 4.5+0.3*(i%7)
 			if dmg:
 				game.damage(dmg,e.pos,e.kind)
-		shadows.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(e.pos.x,e.ground+0.017,e.pos.y)))
+		shadows.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(e.pos.x,e.ground-e.flight+0.017,e.pos.y)))
 		draw_enemy(e)
 		if e.web_time>0:
 			draw_web(e,game.cam)
 		elif e.web and e.web.visible:
 			e.web.hide()
+	game.effects.flames.visible_instance_count = game.effects.embers
 	for i in range(fading.size()-1,-1,-1):
 		var e = fading[i]
 		e.dead -= dt

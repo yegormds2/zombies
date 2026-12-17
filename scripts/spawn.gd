@@ -32,4 +32,13 @@ func next(grid,player,pool,side=0):
 			high = score
 			best = pt
 	cursor += 1
-	return preferred if preferred!=null else best
+	var chosen = preferred if preferred!=null else best
+	if chosen==null:
+		return null
+	# A blast can free several slots on one tick. Separate arrivals sharing
+	# a pad so the crowd steering has a direction to push them apart.
+	for e in pool.live:
+		if e.pos.distance_squared_to(chosen)<0.16:
+			var away = player.pos.direction_to(chosen)
+			return chosen+away.rotated(randf_range(-PI/2,PI/2))*0.26
+	return chosen

@@ -22,7 +22,11 @@ The first source launch imports the included art and music into `.godot/`. You c
 
 ## Play
 
-Select **PLAY** and confirm a difficulty with Enter, a mouse click or Xbox A. Esc or B returns to the menu. The last choice is highlighted next time. Restart and Retry keep the same difficulty.
+Open **PROFILE** to select a local player with the left and right arrows or choose **NEW PROFILE**. Enter a name of up to 16 characters and press Enter. Choose **JACKET** and **NEON** colors for the sleeves, rider and visor, then select **SAVE AND USE**. Each player has separate records for each difficulty and a remembered difficulty selection. The first profile inherits existing records. Each profile also remembers a wave soundtrack and a custom track. Volume, graphics and control settings apply to all players.
+
+Open **ENEMIES** to inspect the animated enemy roster. Click a portrait or press Enter to read its description. The dragon portrait cycles through all five designs. During a run the game asks for confirmation before restarting, returning to the title or closing the window. Esc cancels the prompt.
+
+Select **PLAY**, choose **CLUB NOVA**, then confirm a difficulty with Enter, a mouse click or Xbox A. Five future maps are locked. Esc or B goes back one screen. The last difficulty is highlighted next time. Restart and Retry keep the same difficulty.
 
 | Mode | Enemy HP | Enemy damage | DJ HP |
 | --- | ---: | ---: | ---: |
@@ -32,9 +36,13 @@ Select **PLAY** and confirm a difficulty with Enter, a mouse click or Xbox A. Es
 
 HP scales after wave growth. Attack damage scales before armor. Both round to the nearest integer. Enemy speed, wave composition, status durations and prices stay the same. Records are tracked separately for each mode. Existing records count toward Easy.
 
-The menu plays *Afterglow*. The regular waves use *Midnight Run*, a 90-second synthwave loop at 128 BPM. A softer half-time loop plays during the nine-second breaks. Special waves have a short musical cue when their banner appears.
+The menu plays *Afterglow*. By default, regular waves use *Midnight Run*, a 90-second synthwave loop at 128 BPM. A softer half-time loop plays during the nine-second breaks. Special waves have a short musical cue when their banner appears.
 
-Wave 10 switches to *Overdrive*, a 60-second industrial synth track at 160 BPM with distorted bass, syncopated riffs and drum fills. The break loop returns after the fight. Wave 11 resumes *Midnight Run* where it left off.
+Wave 10 switches to *Overdrive*, a 60-second industrial synth track at 160 BPM with distorted bass, syncopated riffs and drum fills. The break loop returns after the fight. Wave 11 resumes your chosen wave track where it left off.
+
+Open **MUSIC** and click a title or press Enter to preview it. Select **SET WAVES** or press Right on a full track to assign it to regular waves. The original big beat track *Static Riot* runs at 144 BPM for 60 seconds per loop. Select **Midnight Run** to restore the default. Short announcement cues are preview-only.
+
+**IMPORT MP3 / OGG** copies one MP3 or Ogg Vorbis file up to 64 MB into the game's user data folder for the active profile. A new import replaces the custom selection. Adjust the custom BPM with Left / Right to match the song. For best synchronization use a track that begins on the first beat and keeps a steady tempo. The dance floor switches patterns every eight beats. The CLUB NOVA sign, DJ and speaker stacks follow the active music.
 
 The resident DJ mixes without speaking. The speaker cones and neon rings pulse with the active track in both the club and arena. The pulse softens during breaks. Pausing lowers the music and suspends enemy calls and announcements. Music controls the tracks and banner cues. Sound FX controls enemy calls, combat, ambience and regular wave signals.
 
@@ -43,9 +51,11 @@ The resident DJ mixes without speaking. The speaker cones and neon rings pulse w
 | Mouse, left button | Look, attack. Hold to repeat |
 | Right mouse button (hold) | Aim down sights with a firearm. Release to return to normal view |
 | W A S D | Move using physical key positions |
-| Shift, Space, Ctrl | Sprint, jump, crouch for tighter spread |
+| Shift, Space, Alt | Sprint, jump, crouch for tighter spread |
+| Alt while running | Slide in the direction of movement |
 | 1 to 5, wheel | Select owned weapon |
 | G | Throw a grenade |
+| T / B | Place a turret / barbed wire in front of you |
 | R | Reload, or restart after death |
 | E | Buy, upgrade armor or open a shutter while facing its sign |
 | F | Repair at ARMOR or buy a grenade at AMMO |
@@ -61,10 +71,11 @@ The resident DJ mixes without speaking. The speaker cones and neon rings pulse w
 | Left stick / click left stick | Move / sprint |
 | Right stick / click right stick | Look / interact, buy or open |
 | LT / RT | Aim down sights / fire |
-| A / B (hold) | Jump / crouch |
+| A / B (hold) | Jump / crouch. Press B while sprinting to slide. |
 | X / Y | Reload / throw grenade |
 | LB / RB | Previous / next owned weapon |
-| D-pad down in play | Repair at ARMOR or buy a grenade at AMMO |
+| D-pad down in play | Repair armor or wire, buy a grenade at AMMO |
+| D-pad left / right in play | Place a turret / barbed wire |
 | Menu | Pause or resume |
 | D-pad or left stick in menus | Navigate and change settings |
 | A / B in menus | Confirm / back |
@@ -99,12 +110,31 @@ Animated titles appear during the break. They respond to camera turns and break 
 | 7 • Courtyard cache | Optional pickup worth $250 and up to two spare magazines. The HUD points toward it. If the yard is locked, open its shutter first. The cache expires at wave clear. |
 | 8 • HEX CHOIR | Only mages, up to six at once. They join the regular mix on wave 9. Wave 80 brings them back with HEX ENCORE. |
 | 10 • DEAD AIR | A portal takes you to The Void for a three-phase set by zombie DJ Dead Air. |
+| 11 • DRAGON TIME | Only flying dragons appear. |
+| 15 • ENTER THE MATRIX | Choose the office or the battle on Broadway. Either route clears the wave. |
 
 On Easy, DJ Dead Air has 13,500 HP split into three phases of 4,500 HP each. Fan Club sends one fan every 4.3 seconds with a maximum of three. Final Remix sends one every 1.35 seconds with a maximum of eight. The active enemy limit includes the DJ.
 
 **Sound Check** starts with notes and low vinyl discs. Step sideways on the note warning or take cover behind a speaker stack. Jump over vinyl. Getting hit by a note makes you dance in place for three seconds. You can still take damage. **Fan Club** brings running zombie fans throwing pink foil condom packets, plus three-disc volleys. **Final Remix** speeds up the DJ and fans and spreads five records per volley. Shoot the lit console during a charged vinyl attack to cancel the volley and gain a brief opening. Each phase change briefly shields the DJ. Spider Widow works on the fans. The boss resists its instant kill.
 
-Ammo cases appear on either side of the stage every 12 seconds. Defeating the DJ clears the stage and returns you to your previous spot and facing in the club. Your gear, perks, unlocked routes, damage and earnings carry over. After the victory, bank the score or choose to continue to wave 11 after a shopping break. From wave 13, a special opening group rotates every three waves between flanking runners, mages with bouncers, and spiders escorted by runners.
+Ammo cases appear on either side of the stage every 12 seconds. When the DJ runs out of health, **TIME TO RIDE** appears. Walk up to the cruiser and press **E** or **R3**.
+
+**Corridor chase** lasts 40 seconds. The countdown appears at the top center of the screen. Hold W or LT for gas, steer with A/D or the left stick and fire the bike cannon with LMB or RT. Red markers indicate incoming gear aimed at your path. A shot destroys the nearest threat on that line, then the cannon takes 1.65 seconds to recharge. The bike has its own ammunition. Dodge microphones, decks and cables while the DJ accelerates on his flying record. Impacts slow the bike. Stay within 32 m of the DJ until time runs out. If you lose him, E or R3 restarts the chase.
+
+**Super Hammer** requires 15 hits. Move sideways with A/D, the mouse or the left stick. Swing with LMB or RT when the crosshair turns cyan.
+
+The final hammer hit earns a $2,000 bonus. Victory returns you to your previous spot and facing in the club. Your gear, perks, unlocked routes, damage and earnings carry over. Bank the score or choose to continue to wave 11 after a shopping break. Wave 11 is **DRAGON TIME**. Only flying dragons spawn, with five appearances and the same HP scaling as clubgoers. Indoors, dodge sideways as a dragon opens its mouth to breathe fire. Outside, dragons climb and shoot pink fireballs at your previous position. From wave 12 they join the normal crowds. Wave 80 keeps its dedicated mage event.
+
+From wave 13, a special opening group rotates every three waves between flanking runners, mages with bouncers, and spiders escorted by runners.
+
+### Wave 15 • Enter the Matrix
+
+Aim at either capsule to preview its music and projection. Press **LMB / RT** or **E / R3** to choose. The two themes *Day Off* and *Red Alert* are also available in **MUSIC**.
+
+- **Blue** takes you to a desk at Nova Software. Look around with the mouse or right stick. Aim at the bugs on the monitor and click **LMB / RT** to fix 20 of them. They appear faster and in larger groups as you progress. Click the mug to your right to regain up to 25 HP and pause new bugs for three seconds.
+- **Red** sends you to New York. Shoot Agent Marshal, then eliminate his ten weaker copies. Ammo cases appear every 4.5 seconds throughout the fight. When the giant appears, jump over the expanding shockwaves and follow the marker to a falling launcher. Walk over it after it lands and fire with **LMB / RT**. Each launcher holds one rocket. Four direct hits bring down the giant. Follow the ringing phone and press **E / R3** next to the booth.
+
+Both routes return you to the club with a $5,000 bonus on top of the usual wave payout. Normal waves resume after the break.
 
 ### Rare power-ups
 
@@ -112,7 +142,7 @@ Kills can drop a Rabid Runner at 0.7% or a Super Speaker at 0.5%. At most one po
 
 - The runner hunts reachable enemies for 13 seconds and kills each in one hit.
 - The speaker replaces your weapon for 15 seconds. Fire a bass blast to kill and throw enemies in front of you within 9 metres. Walls and closed shutters block the blast. When the effect ends, your weapon returns with its ammunition.
-- The boss portal clears active and uncollected power-ups. Power-ups are unavailable on wave 10.
+- The boss portal clears active and uncollected power-ups. Power-ups are unavailable on waves 10 and 15.
 
 ### Supplies and survival
 
@@ -124,11 +154,11 @@ Each zombie, including a mage, has a 20% chance to drop a gold ammo case. Spider
 
 Hold the right mouse button to center your sights. Zoom depends on the firearm (pistol 1.35×, shotgun 1.22×, SMG 1.45×, rifle 2.15×). Aiming reduces sensitivity, movement speed, spread and recoil. Reloading and switching lower the sights. Keep holding the button to aim again once the firearm is ready. The blade has no zoom.
 
-Each firearm has a different tracer color and duration. The shotgun draws a trail per pellet. Hit detection remains instantaneous. Incoming damage briefly tilts the camera, moves the hand and lights up the health bar. A small red arrow points toward the attacker. The venom indicator above the health bar counts down until the slow ends.
+Each firearm has a different tracer color and duration. The shotgun draws a trail per pellet. Hit detection remains instantaneous. Incoming damage briefly reddens the screen edges, tilts the camera, moves the hand and lights up the health bar. A small red arrow points toward the attacker. The venom indicator above the health bar counts down until the slow ends.
 
 Turn around at spawn and pass the supply kiosks to reach the 2F VIP shutters. Buy access with E at either stairway to open both routes to the lounge. The 3F POOL shutters on the far side of the lounge work the same way. Both upper floors have armor and ammo stations. Once a floor is open, infected can also use its stairways.
 
-The eastern courtyard, VIP lounge and rooftop pool each extend into an east wing. Two wide passages connect each wing to the original floor, with cover between the routes. The rooftop terrace has an additional AMMO station at its far end.
+The eastern courtyard, VIP lounge and rooftop pool each extend into an east wing. Two wide passages connect each wing to the original floor, with cover between the routes. The rooftop terrace has an additional AMMO station at its far end. Look east from the courtyard or the rooftop to see the moon through the drifting clouds. The city skyline has animated windows, neon strips and blinking antenna lights.
 
 The bar on the west side sells the shotgun. The eastern courtyard has a rifle. Open TECH near the DJ booth to reach the service passages. STOR loops through storage to the bar, and VOLT leads to the MOD and BLAST stations and the courtyard. Both sides of each shutter work. The nine-second breaks are a good time to shop.
 
@@ -142,12 +172,20 @@ The bar on the west side sells the shotgun. The eastern courtyard has a rifle. O
 | ARMOR / E | Buy or upgrade to 50, 100 or 150 armor points. Each tier comes fully repaired. | 250 / 700 / 1200 |
 | ARMOR / F | Restore all missing armor at the current tier | 2 per missing point |
 | AMMO / E | Six spare magazines for the selected gun | 180 |
-| AMMO / F | One grenade, up to four carried | 90 |
+| AMMO / F | One grenade, up to four carried | 500 |
+| DEFENSE | Turret kit | 1000 |
+| DEFENSE | Barbed wire kit | 300 |
 | MOD | Each level adds 46% of base damage. Guns also gain 50% of base magazine and reserve capacity. | 2000 / 5000 / 10000 |
 | BLAST | Install a 15% chance for direct kills with the equipped weapon to explode | 1250 per weapon |
 | Shutters | Open a route until the next run | 300–680 |
 | 2F VIP / E | Open both stairways to the VIP lounge for this run | 450 |
 | 3F POOL / E | Open both stairways to the rooftop pool for this run | 700 |
+
+Find DEFENSE beside AMMO and ARMOR on the third-floor pool deck. Press E or R3 to open the shop. Select an item and press Enter, click it or press A to buy.
+
+Carry kits to any floor or the boss arena. Press T for a turret or B for wire on clear ground in front of you. On Xbox use D-pad left or right. Club defenses stay in place during the boss fight. Arena defenses expire when you leave.
+
+Face a deployed unit and press E (R3) to upgrade. Turret upgrades cost $1500 and $2500 and increase damage, range and firing speed. Wire slows and hurts passing enemies. Its upgrades cost $450 and $750, increase damage and restore durability to the new limit. Wire lasts 20, 35 or 55 hits. Press F (D-pad down) to restore worn or broken wire for $5 per missing hit.
 
 BLAST works on firearms and the blade. The blast deals 55 damage at the center, falling to 18 at the edge of its 2.4 m radius. Walls and closed shutters block it. Only enemies take blast damage. Grenade, perk and blast kills cannot trigger the mod.
 
@@ -165,7 +203,11 @@ BLAST works on firearms and the blade. The blast deals 55 damage at the center, 
 
 A headshot kill adds $10 and 45 score. Clearing wave N pays $30 plus $5 per wave number and awards 75 plus 15 × N score. Spending only reduces the wallet. The scoring scale for local records stays the same.
 
-Each wave through wave 10 adds 12% of base HP to non-boss enemies. Waves 11–30 add 15% of base HP per wave. From wave 31, the increase slows to 4% per wave. Regular wave size grows by one enemy per round after 20 and caps at 90. Wave 80 keeps its full 245-mage encore with at most six active at once. On Easy, a standard clubgoer starts at 66 HP and reaches 129 HP on wave 9 and 236 HP on wave 20.
+Each wave through wave 10 adds 12% of base HP to non-boss enemies. Waves 11–30 add 15% of base HP per wave. From wave 31, the increase slows to 4% per wave. On Easy, a standard clubgoer starts at 66 HP and reaches 129 HP on wave 9 and 236 HP on wave 20.
+
+Through wave 30, wave N schedules 5 + 3 × N enemies except for the boss encounters on waves 10 and 15. Wave 30 has 95 enemies. Wave 31 jumps to 155, then each wave adds three more. Wave 80 has 302 mages. The HUD counts both live enemies and those still waiting to spawn.
+
+The default limit is 90 live enemies. The first group arrives gradually. In waves larger than the active limit, every kill frees a slot for a replacement on the next physics tick, including multiple kills from one explosion. With 180 enemies remaining and a full crowd, 90 are active and 90 are waiting. Once the queue is empty, defeat all remaining enemies to start the break. The introductory mage and dragon encounters on waves 8 and 11 keep their limits of six and nine respectively.
 
 Death or banking the score after the boss records the score, highest wave, lifetime kills and completed runs. Restarting or abandoning a live run discards it. Records and settings are stored in `user://club.cfg`, normally `~/.local/share/neon-outbreak/club.cfg` on Linux, or under `$XDG_DATA_HOME/neon-outbreak/`.
 
@@ -180,7 +222,7 @@ MOD upgrades apply to the equipped item only. Tier 1 adds violet rails, tier 2 a
 
 ### Perk bar
 
-On the first floor, face the DJ from the dance floor and approach the **PERKS** counter on his right as you look at the stage. Press **E** to browse. Combat and cooldowns pause. Click a row or use W/S or the arrows with Enter to buy. Press Esc to return. Each perk can be bought once, all five stack, and a fresh run clears them.
+Open **2F VIP** and head to the north wall of the east wing to find the **PERKS** counter. Press **E** to browse. Combat and cooldowns pause. Click a row or use W/S or the arrows with Enter to buy. Press Esc to return. Each perk can be bought once, all six stack, and a fresh run clears them.
 
 | Perk | Cost | Effect |
 | --- | ---: | --- |
@@ -189,19 +231,22 @@ On the first floor, face the DJ from the dance floor and approach the **PERKS** 
 | Fast Reload | 1000 | Halves reload time for all guns, including remaining time on a reload in progress. |
 | Agility | 1000 | Increases movement speed by 25%, including while sprinting, crouching or aiming. |
 | Spider Widow | 2500 | Instantly kills one enemy in contact before it hits. Other enemies within 4 m of the player take 20 damage and move 70% slower for 5 seconds. |
+| Fire Slide | 2000 | Extends a slide from roughly 4 m to 8 m. Leaves flames for 2.6 seconds and kills enemies within 1.05 m at the finish. |
+
+Fire Slide leaves a trail that deals 18 damage per tick every 0.22 seconds. Overlapping patches share a damage tick. The final blast spares the boss and respects walls.
 
 Spider Widow webs follow affected enemies. Walls and closed shutters block the burst. Fireballs and spiders you jump over do not spend the charge. The badge below the floor indicator counts down 25 seconds from activation, then lights up again.
 
 ## Performance and display
 
-| Preset | Internal world | Active limit | Fragments per kill |
-| --- | --- | ---: | ---: |
-| Ultra Low | 320×180 | 16 | 1 |
-| Low (default) | 480×270 | 30 | 4 |
-| Medium | 640×360 | 40 | 8 |
-| High | Native 16:9 play area | 50 | 14 |
+| Preset | Internal world | Fragments per kill |
+| --- | --- | ---: |
+| Ultra Low | 320×180 | 1 |
+| Low (default) | 480×270 | 4 |
+| Medium | 640×360 | 8 |
+| High | Native 16:9 play area | 14 |
 
-The world uses nearest-neighbor scaling. The HUD and menus draw separately at window resolution. Individual resolution, effects, enemy cap, scanlines, FPS counter, VSync, frame limit, display mode, music, sound effects and sensitivity can be changed in Settings. Selecting a preset resets resolution, cap, fragments and scanlines. Lowering the cap leaves current enemies alive and holds new spawns until a slot opens. Start with Low at 60 FPS. Try Ultra Low and a 30 FPS cap for slower systems.
+The world uses nearest-neighbor scaling. The HUD and menus draw separately at window resolution. Individual resolution, effects, enemy cap, scanlines, FPS counter, VSync, frame limit, display mode, music, sound effects and sensitivity can be changed in Settings. Selecting a preset resets resolution, fragments and scanlines. **ENEMY LIMIT** is independent of the graphics preset. It defaults to 90 and can be reduced to improve performance. Lowering the cap leaves current enemies alive and holds new spawns until a slot opens. Start with Low at 60 FPS. Try Ultra Low and a 30 FPS cap for slower systems.
 
 ## Benchmark
 
@@ -213,12 +258,12 @@ Choose **Benchmark** on the title screen or run the command below. The command-l
 ./build/neon-outbreak.x86_64 -- --benchmark
 ```
 
-Each stage starts a new crowd of 10, 25 or 50, overriding the play cap. The invulnerable camera strafes and turns while enemies pursue. Each stage allows 1.5 seconds of warmup and measures approximately eight seconds. The latest report replaces `user://benchmark.json`. The absolute filename is printed on success.
+Each stage starts a new crowd of 10, 25 or 50, overriding the play cap. The routes cover the dance floor, VIP east wing and rooftop pool. The invulnerable player slides, leaves fire, takes simulated hits and alternates pistol tracers with the Super Speaker. Dragons use breath indoors and projectiles outdoors. The report includes the zone and dragon count for each stage. Each stage allows 1.5 seconds of warmup and measures approximately eight seconds. The latest report replaces `user://benchmark.json`. The absolute filename is printed on success.
 
 - Average FPS is frame count divided by wall time. Minimum FPS is the reciprocal of the slowest measured frame interval. Mean, median, 95th percentile, 99th percentile and worst intervals are in milliseconds.
 - Peak sampled process RSS comes from Linux `/proc/self/status` roughly four times a second. Divide KiB by 1024 for MiB. Zero indicates no sample. Godot static memory may read zero in release builds.
 - Mean simulation step measures elapsed CPU-side time around navigation and crowd updates. The draw count is a final-frame sample. These are partial diagnostics. Use the Godot profiler and a GPU profiler for detailed utilization.
-- The report includes processor, graphics adapter, OS, engine, viewport size and limiter settings. Repeat across presets on the same hardware. A fixed crowd benchmark omits player attacks and kill effects.
+- The report includes processor, graphics adapter, OS, engine, viewport size and limiter settings. Repeat across presets on the same hardware. Benchmark attacks keep the crowd alive for consistent enemy counts.
 
 ## Tests and Linux export
 
@@ -242,21 +287,25 @@ For export, install the release templates matching the exact Godot editor versio
 | `player.gd`, `weapons.gd`, `effects.gd` | First-person movement, camera, inventory, combat, tracers and pooled fireballs |
 | `infected.tscn`, `enemy.gd`, `pool.gd` | Reusable sprites, pursuit, staggered steering, contact shadows and recycling |
 | `stage.gd`, `stage_shots.gd`, `show.gd` | Alternate stage, boss attacks, animated titles and dance HUD |
+| `matrix.gd`, `matrix_world.gd`, `matrix_hud.gd` | Wave 15 routes, sets, controls and HUD |
 | `waves.gd`, `spawn.gd` | Wave progression, queue and accessible spawn selection |
 | `interaction.gd`, `economy.gd`, `pickups.gd` | Station prompts, prices, score, upgrades and pooled ammo drops |
 | `perks.gd` | Per-run purchases, contact detection and web burst |
+| `music.gd`, `gallery.gd` | Soundtrack selection, custom audio import and animated enemy roster |
+| `club_lights.gdshader`, `night.gdshader` | Beat animation and animated menu backdrop |
+| `club_sky.gdshader`, `city.gdshader` | Night sky and animated buildings around the courtyard and roof |
 | `ui.gd`, `settings.gd`, `save.gd` | Pixel HUD, menus, presets and local persistence |
 | `dj.gd` | Poses timed to music, animated booth meters |
 | `audio.gd`, `benchmark.gd` | Reusable voices, music, ambience and measurements |
 
-Scripts are in `scripts/`. The terraced map uses 1 m cells with 2,082 walkable cells including the gate thresholds. Smooth collision ramps follow the four flights of steps between elevations 0, 4 and 8 m. Sight and attack rays check floor and ceiling clearance. A shared distance field updates when the player enters a new cell or a gate opens. Near and far enemies reconsider steering at different intervals. One quarter of the crowd recomputes separation per physics step. The pool holds 64 sprites, including death animations. A single MultiMesh supplies contact shadows. The club uses batched static surfaces for each floor and the stairs plus separate shutters, vertex tinting and a 32×32 tile atlas. There are no dynamic lights or real-time shadow maps.
+Scripts are in `scripts/`. The terraced map uses 1 m cells with 2,082 walkable cells including the gate thresholds. Smooth collision ramps follow the four flights of steps between elevations 0, 4 and 8 m. Sight and attack rays check floor and ceiling clearance. A shared distance field updates when the player enters a new cell or a gate opens. Near and far enemies reconsider steering at different intervals. One quarter of the crowd recomputes separation per physics step. The pool holds 90 sprites, reusing the oldest fading sprite when a replacement needs its slot. A single MultiMesh supplies contact shadows. The club uses batched static surfaces for each floor and the stairs plus separate shutters, vertex tinting and a 32×32 tile atlas. There are no dynamic lights or real-time shadow maps.
 
-Original PNGs and mono Vorbis audio are already included. Optional regeneration from the project root uses `python3 tools/art.py` with Pillow and `python3 tools/audio.py` with NumPy and FFmpeg with libvorbis. Rebuild the DJ with `python3 tools/dj_art.py` and the bartender, badges and web with `python3 tools/perk_art.py` (Pillow). Rebuild the boss, fans, dance hands and projectiles with `python3 tools/encore_art.py` (Pillow). Run `python3 tools/speakers.py` with Pillow for the animated cones and `python3 tools/overdrive.py` with NumPy and FFmpeg for the boss track and seven enemy calls. Those tools are unnecessary for gameplay or export.
+Original PNGs and mono Vorbis audio are already included. Optional regeneration from the project root uses `python3 tools/art.py` with Pillow and `python3 tools/audio.py` with NumPy and FFmpeg with libvorbis. Rebuild the DJ with `python3 tools/dj_art.py` and the bartender, badges and web with `python3 tools/perk_art.py` (Pillow). Rebuild the boss, fans, dance hands and projectiles with `python3 tools/encore_art.py` (Pillow). Run `python3 tools/speakers.py` with Pillow for the animated cones and `python3 tools/overdrive.py` with NumPy and FFmpeg for the boss track and seven enemy calls. Run `python3 tools/dragons.py` to generate the five flying sprites and `python3 tools/breakbeat.py` for Static Riot, the dragon cue and the dragon call. Rebuild wave 15 with `python3 tools/matrix_art.py` (Pillow) and `python3 tools/matrix_audio.py` (NumPy, FFmpeg with libvorbis and Flite). Those tools are unnecessary for gameplay or export.
 
-For a sprite redesign, replace the corresponding transparent RGBA PNG at the same path. Each file in `art/enemies/` is 192×64 px with four 48×64 frames in one row. Each firearm in `art/weapons/` is 1024×120 px with eight 128×120 aim poses in one row. The blade uses a single 128×120 frame. Run `./run.sh --source` to see the updated assets. The art generator overwrites these PNGs.
+For a sprite redesign, replace the corresponding transparent RGBA PNG at the same path. Standard enemies use four 48×64 frames in one row. See [the sprite guide](SPRITE_REDESIGN.md) for boss and dragon sizes. Each regular firearm in `art/weapons/` is 1024×120 px with eight 128×120 aim poses in one row. The blade uses a single 128×120 frame and the RPG uses one 128×96 frame. Run `./run.sh --source` to see the updated assets. The art generator overwrites these PNGs.
 
 ## Validation status and limitations
 
-The expanded map and combat smoke tests ran in Godot 4.7.1 on Fedora Linux 45 x86_64 with an Intel Core i7-8750H and 15 GiB reported RAM. The 10/25/50-enemy benchmark also ran headlessly with all five species. No graphical display or GPU was available to the testing environment. Headless runs exercise simulation and reporting only. Graphical playtesting, export size and performance on the i3-6100U / HD 520 target remain unverified.
+The expanded map and combat smoke tests ran in Godot 4.7.1 on Fedora Linux 45 x86_64 with an Intel Core i7-8750H and 15 GiB reported RAM. The 10/25/50-enemy benchmark also ran headlessly with the six regular wave species. No graphical display or GPU was available to the testing environment. Headless runs exercise simulation and reporting only. Graphical playtesting, export size and performance on the i3-6100U / HD 520 target remain unverified.
 
 The three levels use a continuous stepped layout. No walkable floor overlaps another in the horizontal grid. Movement uses smooth ramps over visual treads and obstacle collision uses full grid columns, including around palms and crates. Crowds use soft separation and can overlap in tight spaces. Sound effects use a shared non-spatial mix. The HUD uses a fixed 16:9 composition with letterboxing on other aspect ratios.

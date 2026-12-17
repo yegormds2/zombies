@@ -434,9 +434,15 @@ def palm(x,y,s):
                 h=math.sin(t*math.pi)*rnd(8,19)*s
                 line((u,v,u+sign*(h*0.32),v+h),ink,max(1,int(s*2)))
                 if j<37:line((u,v,u+sign*2,v+1),ink,3)
+save('skyline')
+sky = im
+new(480,270)
 palm(446,71,1.18)
 palm(248,147,0.68)
 palm(465,134,0.85)
+save('palms')
+im = Image.alpha_composite(sky,im)
+d = ImageDraw.Draw(im)
 for x in range(228):
     for y in range(270):
         d.point((x,y),grad((7,5,26),im.getpixel((x,y))[:3],0.13+0.87*(x/228)**4))

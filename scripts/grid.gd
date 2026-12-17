@@ -1,6 +1,7 @@
 extends RefCounted
 
-const BAR = {Vector2i(17,9):"perks",Vector2i(18,9):"perks"}
+const BAR = {Vector2i(42,35):"perks",Vector2i(43,35):"perks"}
+const DEFENSE = {Vector2i(20,71):"defense"}
 
 # x = east, y = south. Only the floor plan controls collision and routing.
 const ROWS = [
