@@ -12,7 +12,7 @@ with TemporaryDirectory() as tmp:
     for name, text in lines.items():
         dry = Path(tmp) / 'voice.wav'
         # Keep flite's initial pause for the mic lift. Print phoneme ends
-        # to allow matching mouth poses in scripts/dj.gd if changing voices.
+        # to allow matching mouth poses in scripts/maps/club_nova/world/dj.gd if changing voices.
         subprocess.run(['flite','-voice','rms','-psdur','-t',text,'-o',dry],check=True)
         filters = [
             'highpass=f=100',

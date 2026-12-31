@@ -1,34 +1,35 @@
 extends Node
 
-const Difficulty = preload("res://scripts/difficulty.gd")
-const Grid = preload("res://scripts/grid.gd")
-const Player = preload("res://scripts/player.gd")
-const Weapons = preload("res://scripts/weapons.gd")
-const Club = preload("res://scripts/club.gd")
-const Pool = preload("res://scripts/pool.gd")
-const Waves = preload("res://scripts/waves.gd")
-const Economy = preload("res://scripts/economy.gd")
-const Interaction = preload("res://scripts/interaction.gd")
-const Audio = preload("res://scripts/audio.gd")
-const Settings = preload("res://scripts/settings.gd")
-const Save = preload("res://scripts/save.gd")
-const UI = preload("res://scripts/ui.gd")
-const Benchmark = preload("res://scripts/benchmark.gd")
+const ClubNova = preload("res://scripts/maps/club_nova/map.gd")
+const Dust = preload("res://scripts/maps/de_dust_2x2/map.gd")
+var selected_map = ClubNova
+var district
+
+const Difficulty = preload("res://scripts/core/difficulty.gd")
+const Player = preload("res://scripts/gameplay/player.gd")
+const Weapons = preload("res://scripts/gameplay/weapons.gd")
+const Economy = preload("res://scripts/gameplay/economy.gd")
+const Interaction = preload("res://scripts/gameplay/interaction.gd")
+const Audio = preload("res://scripts/core/audio.gd")
+const Settings = preload("res://scripts/core/settings.gd")
+const Save = preload("res://scripts/core/save.gd")
+const UI = preload("res://scripts/ui/ui.gd")
+const Benchmark = preload("res://scripts/core/benchmark.gd")
 const Smoke = preload("res://tests/smoke.gd")
 
-var grid = Grid.new()
-var club = Club.new()
-var stage = preload("res://scripts/stage.gd").new()
-var moon = preload("res://scripts/moon.gd").new()
-var matrix = preload("res://scripts/matrix.gd").new()
+var grid = ClubNova.Grid.new()
+var club = ClubNova.Club.new()
+var stage = ClubNova.Stage.new()
+var moon = ClubNova.Moon.new()
+var matrix = ClubNova.Matrix.new()
 var pool
 var effects
-var defense = preload("res://scripts/defense.gd").new()
+var defense = preload("res://scripts/gameplay/defense.gd").new()
 var pickups
 var bonuses
 var player
 var weapon
-var waves = Waves.new()
+var waves = ClubNova.Waves.new()
 var money
 var perks
 var interaction
@@ -49,7 +50,7 @@ var message = ""
 var timer = 0.0
 var bench
 var auto_bench = false
-var pad = preload("res://scripts/gamepad.gd").new()
+var pad = preload("res://scripts/core/gamepad.gd").new()
 var mouse_aim = false
 var exiting = false
 var trigger = false
@@ -70,10 +71,10 @@ func _ready():
 	club.build(grid)
 	view.add_child(stage)
 	stage.build(club)
-	pool = Pool.new(view)
-	effects = preload("res://scripts/effects.gd").new(view)
-	pickups = preload("res://scripts/pickups.gd").new(view)
-	bonuses = preload("res://scripts/bonuses.gd").new(view)
+	pool = ClubNova.Pool.new(view)
+	effects = preload("res://scripts/gameplay/effects.gd").new(view)
+	pickups = preload("res://scripts/gameplay/pickups.gd").new(view)
+	bonuses = preload("res://scripts/gameplay/bonuses.gd").new(view)
 	view.add_child(matrix)
 	view.add_child(moon)
 	view.audio_listener_enable_3d = true
@@ -130,9 +131,13 @@ func make_sparks():
 		view.add_child(node)
 		sparks.append([node,Vector3.ZERO,0.0])
 
-func damage(amount,origin,kind):
+func damage(amount,origin,kind,electric=false):
 	if not player.hurt(roundi(amount*Difficulty.DAMAGE[save.difficulty]/100.0)):
 		return
+	if electric:
+		player.shock = 0.75
+		player.cancel_slide()
+		audio.play("warp",0.6)
 	player.source = origin
 	var side = (origin-player.pos).rotated(-player.yaw).x
 	player.lean = -1.0 if side>0 else 1.0
@@ -144,7 +149,7 @@ func damage(amount,origin,kind):
 func hit_enemy(e,amount,head=false) -> bool:
 	if matrix.state==matrix.GIANT:
 		return false
-	if e.kind==e.BOSS and not matrix.active():
+	if e.role==e.BOSS and not matrix.active():
 		stage.hit(self,amount)
 	else:
 		e.hurt(amount)
@@ -158,7 +163,7 @@ func eliminate(e,head,allow_bonus=true):
 	if allow_bonus:
 		bonuses.on_kill(e,self)
 	pool.retire(e)
-	money.reward_kill(1 if matrix.state==matrix.COPIES else e.kind,head)
+	money.reward_kill(1 if matrix.state==matrix.COPIES else e.role,head)
 	audio.play("kill",0.7)
 	for i in [1,4,8,14][settings.values[3]]:
 		var spark = sparks[spark_cursor]
@@ -170,7 +175,9 @@ func eliminate(e,head,allow_bonus=true):
 
 func update_music():
 	var intermission = waves!=null and waves.wave>0 and waves.rest>0
-	audio.soundtrack(mode,back_to,intermission,waves!=null and waves.wave in [10,20],waves!=null and waves.wave==15)
+	var wave = waves.wave if waves!=null else 0
+	var boss_music = wave>0 and wave%5==0 if on_dust() else wave in [10,20]
+	audio.soundtrack(mode,back_to,intermission,boss_music,not on_dust() and wave==15)
 
 func wave_transition():
 	update_music()
@@ -216,14 +223,30 @@ func menu(next):
 	ui.get_node("Night").visible = mode not in ["play","pause","confirm","perks","defense","over","encore","cleared","benchmark"]
 	ui.queue_redraw()
 
+func on_dust():
+	return district!=null and district.visible
+
 func start(test=false):
+	if test:
+		selected_map = ClubNova
 	moon.reset(self)
-	grid = Grid.new()
+	grid = selected_map.Grid.new()
 	club.reset()
 	matrix.reset()
 	stage.reset(self)
+	club.visible = selected_map==ClubNova
+	if not club.visible:
+		if district==null:
+			district = Dust.World.new()
+			view.add_child(district)
+			district.build(grid)
+		cam.environment = district.sky
+		cam.far = 115
+	if district!=null:
+		district.visible = not club.visible
 	bonuses.reset()
 	pool.reset()
+	pool.types = selected_map.Roster.TYPES
 	pool.health_percent = 100 if test else Difficulty.HEALTH[save.difficulty]
 	effects.reset()
 	pickups.reset()
@@ -233,17 +256,18 @@ func start(test=false):
 		spark[2] = 0
 	player = Player.new()
 	player.pos = grid.start
+	if on_dust(): player.yaw = 0.18
 	player.camera(cam)
 	weapon = Weapons.new()
 	var cache = waves.cache
-	waves = Waves.new()
+	waves = selected_map.Waves.new()
 	waves.cache = cache
 	waves.cache.hide()
 	audio.cue.stop()
 	audio.banner_music.stop()
 	audio.reset_calls()
 	money = Economy.new()
-	perks = preload("res://scripts/perks.gd").new()
+	perks = preload("res://scripts/gameplay/perks.gd").new()
 	interaction = Interaction.new()
 	runtime = 0
 	timer = 0
@@ -482,8 +506,8 @@ func _process(dt):
 		if auto_bench:
 			shutdown(0 if bench.saved else 1)
 	if mode in ["play","benchmark"]:
-		club.pulse(audio.beats(),audio.target_break>0)
 		if club.visible:
+			club.pulse(audio.beats(),audio.target_break>0)
 			club.dj.sync(audio)
 			club.bartender.frame = int(runtime*8)%8
 		runtime += dt
@@ -532,7 +556,7 @@ func _physics_process(dt):
 	if player.dance<=0 and pad.active and not pad.centered(pad.aim).is_zero_approx():
 		pad.look(dt,self)
 		player.camera(cam)
-	grid.rebuild(player.pos)
+	grid.rebuild(player.pos,player.ground)
 	interaction.scan(self)
 	effects.update(dt,self)
 	bonuses.update(dt,self)

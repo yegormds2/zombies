@@ -2,7 +2,7 @@
 from pathlib import Path
 import re
 from itertools import product
-src=Path('scripts/grid.gd').read_text()
+src=Path('scripts/maps/club_nova/world/grid.gd').read_text()
 rows=re.findall(r'"([#A-Z.s@]+)"',src.split('const DIRS')[0])
 assert len(rows)==72 and all(len(r)==51 for r in rows)
 tiles={(x,y):c for y,row in enumerate(rows) for x,c in enumerate(row)}
@@ -56,7 +56,7 @@ print(f'{2**len(gates)} gate combinations and {97*len(caps)} wave queue simulati
 
 # Check packaged resources and image cell boundaries without Pillow or imports.
 import struct
-for src in [*Path('scripts').glob('*.gd'), *Path('tests').glob('*.gd'), *Path('.').glob('*.tscn'), Path('project.godot')]:
+for src in [*Path('scripts').rglob('*.gd'), *Path('tests').glob('*.gd'), *Path('.').glob('*.tscn'), *Path('scripts').rglob('*.tscn'), Path('project.godot')]:
     for path in re.findall(r'"res://([^"]+)"',src.read_text()):
         if path != 'sound/':
             assert Path(path).is_file(), (src,path)
@@ -74,13 +74,15 @@ image_sizes.extend((f'enemies/{name}',192,64) for name in ('clubgoer','runner','
 image_sizes.extend((f'weapons/{name}',1024,120) for name in ('pistol','shotgun','smg','rifle'))
 image_sizes.extend((f'weapons/{name}_mod',1024 if name!='blade' else 128,360)
                    for name in ('pistol','shotgun','smg','rifle','blade'))
+image_sizes.extend((f'enemies/de_dust_2x2/{name}',384 if name in ('scorpion','drone') else 256,64)
+                   for name in ('mumiya','terrorist','steroidos','scorpion','desert_mage','drone'))
 for name,w,h in image_sizes:
     data=Path('art',name+'.png').read_bytes()
     assert struct.unpack('>II',data[16:24])==(w,h)
 for name in [f"mod_{slot}_{tier}" for slot in range(5) for tier in range(1,4)] + '0 1 2 3 4 click load step pain buy kill hex flare bite wave wave_clear note vinyl pop warp supply afterglow midnight_run wave_break intro_spiders intro_mages intro_boss overdrive clubgoer runner bouncer mage spider fan dead_air hum dragon static_riot intro_dragons intro_matrix day_off red_alert phone_ring offer escape'.split():
     data=Path('sound',name+'.ogg').read_bytes()
     assert data[:4]==b'OggS' and b'vorbis' in data[:100]
-for filename,table in [('club','SIGNS'),('economy','PRICES'),('economy','ITEMS')]:
+for filename,table in [('maps/club_nova/world/club','SIGNS'),('gameplay/economy','PRICES'),('gameplay/economy','ITEMS')]:
     data=Path('scripts',filename+'.gd').read_text().split('const '+table+' = {')[1].split('}')[0]
     assert set(re.findall('"([A-Z])":',data))==set(gates+shops)
 print('Resource paths, image sizes, Ogg headers and station tables passed')

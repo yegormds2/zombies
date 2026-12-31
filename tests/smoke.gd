@@ -8,7 +8,9 @@ func check(ok,label):
 		push_error("FAIL  "+label)
 
 func run(game):
+	club_roster(game)
 	await difficulty_modes(game)
+	await preload("res://tests/dust.gd").new().run(game,self)
 	await profiles(game)
 	await new_menus(game)
 	dragon_flight(game)
@@ -102,6 +104,18 @@ func run(game):
 	game.menu("main")
 	print("NEON SMOKE  ",failures," failures")
 	await game.shutdown(1 if failures else 0)
+
+func club_roster(game):
+	var roster = game.ClubNova.Roster
+	var pool = game.pool
+	for kind in roster.TYPES:
+		var stats = roster.TYPES[kind]
+		for texture in stats.textures:
+			check(pool.spawn(Vector2.ZERO,kind,1),"spawn species %d" % kind)
+			var enemy = pool.live.back()
+			check(enemy.sprite.texture==texture,"sprite variant %d" % kind)
+			check(enemy.max_hp==roundi(stats.hp*pool.health_percent/100.0),"base health %d" % kind)
+	pool.reset()
 
 func new_menus(game):
 	var ui = game.ui
@@ -551,7 +565,7 @@ func club_sound(game):
 	check(mixer.boss_music.volume_db<=-90,"music slider mutes boss")
 	mixer.volume(5,8)
 	game.stage.reset(game)
-	game.grid = game.Grid.new()
+	game.grid = game.ClubNova.Grid.new()
 	game.pool.reset()
 	w.complete(game)
 	mixer._process(1)
@@ -622,11 +636,17 @@ func defenses(game):
 	station_key(game,KEY_T)
 	station_key(game,KEY_B)
 	check(d.stock==[0,1] and d.club_units.size()==1,"turret placement and overlap rejection")
+	var turret = d.club_units[0]
+	var first_model = turret.turret_top
+	var first_parts = first_model.get_child_count()
+	var head = turret.head
 	p.pitch = -0.4
 	station_key(game,KEY_E)
+	var second_model = turret.turret_top
+	var second_parts = second_model.get_child_count()
+	check(turret.tier==1 and not is_instance_valid(first_model) and second_parts>first_parts,"first upgrade replaces turret geometry")
 	station_key(game,KEY_E)
-	var turret = d.club_units[0]
-	check(turret.tier==2,"upgrade deployed turret twice")
+	check(turret.tier==2 and not is_instance_valid(second_model) and turret.turret_top.get_child_count()>second_parts and turret.head==head,"final upgrade replaces geometry and keeps the aiming head")
 	game.pool.spawn(Vector2(7.5,14.5),0,1)
 	var protected_enemy = game.pool.live[0]
 	game.pool.spawn(Vector2(13.5,14.5),2,1)
@@ -1329,9 +1349,12 @@ func powerup_drops(game):
 	var winning_state = bonus.rng.state
 	for i in 3000:
 		winning_state = bonus.rng.state
-		if bonus.roll_kind(bonus.rng.randf())==bonus.RUSH:
+		if bonus.roll_kind(bonus.rng.randf(),2)==bonus.RUSH:
 			break
-	check(bonus.roll_kind(0.0069)==bonus.RUSH and bonus.roll_kind(0.008)==bonus.SPEAKER and bonus.roll_kind(0.0121)==-1,"bonus odds")
+	check(bonus.roll_kind(0.0069,20)==bonus.RUSH and bonus.roll_kind(0.008,20)==bonus.SPEAKER
+		and bonus.roll_kind(0.0121,20)==-1,"bonus odds through wave 20")
+	check(bonus.roll_kind(0.00174,21)==bonus.RUSH and bonus.roll_kind(0.00176,21)==bonus.SPEAKER
+		and bonus.roll_kind(0.00299,21)==bonus.SPEAKER and bonus.roll_kind(0.00301,21)==-1,"quarter bonus odds after wave 20")
 	bonus.rng.state = winning_state
 	p.pos = Vector2(10.5,11.5)
 	pool.spawn(p.pos,0,2)
@@ -1917,7 +1940,44 @@ func moon_route(game):
 	game.ui.activate(1)
 	w.update(9.1,game,10)
 	check(game.mode=="play" and w.wave==21 and w.species(0.78)==8 and w.species(0.87)==9 and w.species(0.99)==10,"arcade enemies")
+	check(w.raid.enabled and w.raid.root==null,"wave 21 has no UFO raid")
+	var landings = {22:1,25:2,28:2,31:2,34:2,37:2,40:3,43:3,46:3,49:3,52:3,55:4,58:4}
+	for round_no in range(22,59):
+		check(w.raid.count_for(round_no)==landings.get(round_no,0),"UFO schedule wave "+str(round_no))
+	for round_no in [22,25,40,55]:
+		game.pool.reset()
+		w.wave = round_no-1
+		w.rest = 0.01
+		w.update(0.02,game,10)
+		check(w.raid.ships.size()==landings[round_no] and game.pool.live.is_empty(),"UFO approach")
+		w.update(w.raid.APPROACH+0.01,game,10)
+		check(game.pool.live.is_empty() and w.raid.ships[0][1].visible,"UFO beam before landing")
+		w.update(w.raid.DESCENT,game,10)
+		check(game.pool.live.size()==landings[round_no],"one boss per saucer")
+		for enemy in game.pool.live:
+			check(enemy.pool_octopus and club.clear_at(enemy.pos,0.22) and
+				club.costs.has(Vector2i(enemy.pos)) and enemy.height>4.25,"reachable rooftop boss")
+		var landed = game.pool.live[0]
+		var outdoor_height = landed.height
+		var outdoor_radius = landed.radius
+		var landing = landed.pos
+		landed.pos = origin
+		landed.ground = club.floor_at(origin)
+		game.pool.update(0.01,game,false)
+		check(landed.height<4 and landed.height<outdoor_height and landed.radius<outdoor_radius,"octopus shrinks indoors")
+		landed.pos = landing
+		landed.ground = club.floor_at(landing)
+		game.pool.update(0.01,game,false)
+		check(boss.height==outdoor_height and boss.radius==outdoor_radius,"octopus grows outdoors")
+		w.update(w.raid.DEPARTURE,game,10)
+		check(w.raid.root==null and not m.visible,"saucers depart")
+	w.wave = 57
+	w.rest = 0.01
+	game.pool.reset()
+	w.update(0.02,game,10)
+	var raid_root = w.raid.root
 	game.start()
+	check(raid_root.is_queued_for_deletion() and not game.waves.raid.enabled and not m.visible,"restart clears UFO raid")
 	game.waves.wave = 19
 	game.waves.update(5,game,10)
 	aim_at(game,game.cam.position+m.MOON_DIR)

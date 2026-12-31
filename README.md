@@ -30,7 +30,11 @@ Open **PROFILE** to select a local player with the left and right arrows or choo
 
 Open **ENEMIES** to inspect the animated enemy roster. Click a portrait or press Enter to read its description. The dragon portrait cycles through all five designs. During a run the game asks for confirmation before restarting, returning to the title or closing the window. Esc cancels the prompt.
 
-Select **PLAY**, choose **CLUB NOVA**, then confirm a difficulty with Enter, a mouse click or Xbox A. Five future maps are locked. Esc or B goes back one screen. The last difficulty is highlighted next time. Restart and Retry keep the same difficulty.
+Select **PLAY**, choose **CLUB NOVA** or **DE_DUST_2X2**, then confirm a difficulty with Enter, a mouse click or Xbox A. Esc or B goes back one screen. Restart and Retry keep the same map and difficulty. Records are shared across maps for each profile and difficulty.
+
+On **de_dust_2x2** you start at T Base. Buy armor or ammo at the cyan signs ahead. Take Mid and the stairs to the bridge, or pass through the double gates and follow Long up to A. The tunnel runs beneath the bridge. Keep moving through the district to survive endless waves. Every fifth wave brings the Warden, who speeds up at half health. The club encounters described below are specific to Club Nova.
+
+Switch pages in **ENEMIES** to inspect the Dust roster. Mumiya carries an axe from wave 1. The Terrorist rushes with nunchaku from wave 2. Steroidos joins on wave 3. Jump the Scorpion’s venomous sting from wave 5 and dodge the Drone’s electric orbs from wave 11. A shock cancels slides, disables sprint and slows movement by 55% for 0.75 seconds. The Desert Mage starts casting fireballs on wave 8. Rebuild the six sprite sheets with `python3 tools/dust_enemies.py` and Pillow.
 
 | Mode | Enemy HP | Enemy damage | DJ HP |
 | --- | ---: | ---: | ---: |
@@ -150,11 +154,11 @@ Follow the arrow and use **E / R3** to pick up the bomb outside and plant it at 
 - Protect the DJ from troops in the beam. Move clear of the pink plasma circles. The DJ has 240 HP.
 - Walk over each thrown charge and aim at the saucer. Fire with **LMB / RT**. Six hits bring it down. Missed shots get replacements.
 - Defeat the octopus with your regular weapons. Use the key on the cage. Let the DJ follow, then board the rocket together with **E / R3**.
-- Back on Earth, **EXIT RUN** saves the result. **KEEP PLAYING** starts wave 21 after the break. Alien troops join the club waves under a shattered moon.
+- Back on Earth, **EXIT RUN** saves the result. **KEEP PLAYING** starts wave 21 after the break. Alien troops join the club waves under a shattered moon. Starting on wave 22, UFOs beam Octopus bosses down to the rooftop pool every three waves. One lands on wave 22, two on waves 25–37, three on waves 40–52 and four from wave 55 onward. The first landing opens both rooftop stairway levels. The bosses shrink inside the club and grow in the open air.
 
 ### Rare power-ups
 
-Kills can drop a Rabid Runner at 0.7% or a Super Speaker at 0.5%. At most one power-up falls per wave. Walk up to collect it within 25 seconds. Power-up kills cannot drop another power-up.
+Kills can drop a Rabid Runner at 0.7% or a Super Speaker at 0.5% through wave 20. From wave 21, those chances drop to 0.175% and 0.125% respectively. At most one power-up falls per wave. Walk up to collect it within 25 seconds. Power-up kills cannot drop another power-up.
 
 - The runner hunts reachable enemies for 13 seconds and kills each in one hit.
 - The speaker replaces your weapon for 15 seconds. Fire a bass blast to kill and throw enemies in front of you within 9 metres. Walls and closed shutters block the blast. When the effect ends, your weapon returns with its ammunition.
@@ -300,25 +304,24 @@ For export, install the release templates matching the exact Godot editor versio
 
 ## Code and assets
 
-| Files | Responsibility |
-| --- | --- |
-| `main.tscn`, `scripts/game.gd` | Run lifecycle, input dispatch, world viewport, pooled hit effects |
-| `grid.gd`, `club.gd` | Shared floor plan, grid traversal, routing, static club and door surfaces |
-| `player.gd`, `weapons.gd`, `effects.gd` | First-person movement, camera, inventory, combat, tracers and pooled fireballs |
-| `infected.tscn`, `enemy.gd`, `pool.gd` | Reusable sprites, pursuit, staggered steering, contact shadows and recycling |
-| `stage.gd`, `stage_shots.gd`, `show.gd` | Alternate stage, boss attacks, animated titles and dance HUD |
-| `matrix.gd`, `matrix_world.gd`, `matrix_hud.gd` | Wave 15 routes, sets, controls and HUD |
-| `waves.gd`, `spawn.gd` | Wave progression, queue and accessible spawn selection |
-| `interaction.gd`, `economy.gd`, `pickups.gd` | Station prompts, prices, score, upgrades and pooled ammo drops |
-| `perks.gd` | Per-run purchases, contact detection and web burst |
-| `music.gd`, `gallery.gd` | Soundtrack selection, custom audio import and animated enemy roster |
-| `club_lights.gdshader`, `night.gdshader` | Beat animation and animated menu backdrop |
-| `club_sky.gdshader`, `city.gdshader` | Night sky and animated buildings around the courtyard and roof |
-| `ui.gd`, `settings.gd`, `save.gd` | Pixel HUD, menus, presets and local persistence |
-| `dj.gd` | Poses timed to music, animated booth meters |
-| `audio.gd`, `benchmark.gd` | Reusable voices, music, ambience and measurements |
+Start at [game.gd](scripts/game.gd) for the run lifecycle or [Club Nova's map.gd](scripts/maps/club_nova/map.gd) for the map's components. Paths below are relative to `scripts/`.
 
-Scripts are in `scripts/`. The terraced map uses 1 m cells with 2,082 walkable cells including the gate thresholds. Smooth collision ramps follow the four flights of steps between elevations 0, 4 and 8 m. Sight and attack rays check floor and ceiling clearance. A shared distance field updates when the player enters a new cell or a gate opens. Near and far enemies reconsider steering at different intervals. One quarter of the crowd recomputes separation per physics step. The pool holds 90 sprites, reusing the oldest fading sprite when a replacement needs its slot. A single MultiMesh supplies contact shadows. The club uses batched static surfaces for each floor and the stairs plus separate shutters, vertex tinting and a 32×32 tile atlas. There are no dynamic lights or real-time shadow maps.
+| Directory | Responsibility |
+| --- | --- |
+| `core/` | Settings, saves, difficulty, controller input, audio and benchmark |
+| `gameplay/` | Player, weapons, effects, interactions, economy, perks, defenses and drops |
+| `ui/` | Menus, HUD, gallery, music selection and profiles |
+| `maps/club_nova/` | Map components, wave progression in `waves.gd` and presentation in `show.gd` |
+| `maps/club_nova/world/` | Floor plan, routing, doors, DJ, club geometry and shaders |
+| `maps/club_nova/enemies/` | [Species, stats and sprites](scripts/maps/club_nova/enemies/roster.gd), behavior, spawn selection, sprite scene and pool |
+| `maps/club_nova/bosses/dead_air/` | Wave 10 arena, attacks and motorcycle chase |
+| `maps/club_nova/bosses/marshal/` | Wave 15 Matrix encounter, agent phases, world and HUD |
+| `maps/club_nova/bosses/octopus/` | Wave 20 lunar mission, invasion, terrain and HUD |
+| [`maps/de_dust_2x2/`](scripts/maps/de_dust_2x2/map.gd) | District grid, generated geometry, atlas and sky in `world/`, wave director, `enemies/roster.gd` and `bosses/warden.gd` |
+
+For a new playable map, create a sibling directory under `scripts/maps/` with its own `map.gd`, world, waves, enemy roster and boss encounters. Wire the selection into `ui/ui.gd` and the run lifecycle in `game.gd`. Club Nova’s three boss areas belong to the same run. Marshal uses the boss sprite slot and sets phase-specific stats in `matrix.gd`. Keep existing species IDs stable because combat, sound and the gallery use them. Art and sound files remain under `art/` and `sound/` alongside their import metadata.
+
+Club Nova uses 1 m cells with 2,082 walkable cells including the gate thresholds. Smooth collision ramps follow the four flights of steps between elevations 0, 4 and 8 m. Sight and attack rays check floor and ceiling clearance. A shared distance field updates when the player enters a new cell or a gate opens. Near and far enemies reconsider steering at different intervals. One quarter of the crowd recomputes separation per physics step. The pool holds 90 sprites, reusing the oldest fading sprite when a replacement needs its slot. A single MultiMesh supplies contact shadows. The club uses batched static surfaces for each floor and the stairs plus separate shutters, vertex tinting and a 32×32 tile atlas. There are no dynamic lights or real-time shadow maps.
 
 Original PNGs and mono Vorbis audio are already included. Optional regeneration from the project root uses `python3 tools/art.py` with Pillow and `python3 tools/audio.py` with NumPy and FFmpeg with libvorbis. Rebuild the DJ with `python3 tools/dj_art.py` and the bartender, badges and web with `python3 tools/perk_art.py` (Pillow). Rebuild the boss, fans, dance hands and projectiles with `python3 tools/encore_art.py` (Pillow). Run `python3 tools/speakers.py` with Pillow for the animated cones and `python3 tools/overdrive.py` with NumPy and FFmpeg for the boss track and seven enemy calls. Run `python3 tools/dragons.py` to generate the five flying sprites and `python3 tools/breakbeat.py` for Static Riot, the dragon cue and the dragon call. Rebuild wave 15 with `python3 tools/matrix_art.py` (Pillow) and `python3 tools/matrix_audio.py` (NumPy, FFmpeg with libvorbis and Flite). Those tools are unnecessary for gameplay or export.
 
