@@ -84,13 +84,13 @@ vec3 night(vec3 ray, float t) {
 	return col;
 }
 
-vec3 planet(vec3 c,vec3 ray,vec3 pos,float size,vec3 tint,bool earth){
+vec3 planet(vec3 c,vec3 ray,vec3 pos,float size,vec3 tint,bool earth,float t){
 	vec3 diff = (ray-normalize(pos))/size;
 	float r=length(diff);
 	if(r<1.0){
 		float shade=sqrt(1.0-r*r);
 		vec3 p=floor(diff*65.0)/65.0;
-		float n=texture(wisps,p.xy*0.5+vec2(TIME*0.003,0.0)+p.z*0.3).r;
+		float n=texture(wisps,p.xy*0.5+vec2(t*0.003,0.0)+p.z*0.3).r;
 		vec3 color=tint;
 		if(earth){
 			color=mix(color,vec3(0.23,0.84,0.59),step(0.53,n));
@@ -121,9 +121,9 @@ vec3 space(vec3 ray,float t){
 	float dust=texture(wisps,ray.xy*0.5+ray.z*0.31).r;
 	col+=vec3(0.20,0.085,0.36)*dust*exp(-4.0*abs(ray.y+ray.x*0.4-0.42));
 	col+=stars(ray,t)*1.6+stars(ray.zyx,t*0.4)*0.65;
-	if(!transit){col=planet(col,ray,vec3(-0.65,0.52,-1.0),0.21,vec3(0.09,0.42,1.0),true);}
-	col=planet(col,ray,vec3(0.82,0.35,-1.0),0.11,vec3(1.0,0.35,0.17),false);
-	col=planet(col,ray,vec3(-0.42,0.24,1.0),0.16,vec3(0.55,0.39,1.0),false);
+	if(!transit){col=planet(col,ray,vec3(-0.65,0.52,-1.0),0.21,vec3(0.09,0.42,1.0),true,t);}
+	col=planet(col,ray,vec3(0.82,0.35,-1.0),0.11,vec3(1.0,0.35,0.17),false,t);
+	col=planet(col,ray,vec3(-0.42,0.24,1.0),0.16,vec3(0.55,0.39,1.0),false,t);
 	return fleet(col,ray,t);
 }
 
